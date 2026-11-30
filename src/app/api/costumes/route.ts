@@ -7,6 +7,10 @@ import {
 import { createServiceClient } from "@/lib/supabase/admin";
 import { getSupabaseUrl, hasSupabaseEnv } from "@/lib/supabase/env";
 import {
+  insertCostumeRow,
+  listCostumesRows,
+} from "@/lib/costume-columns";
+import {
   parseTailles,
   parseTrancheAge,
   taillesFromRow,
@@ -114,12 +118,7 @@ export async function GET(request: Request) {
 
   try {
     const supabase = createServiceClient();
-    const { data, error } = await supabase
-      .from("costumes")
-      .select(
-        "id, nom, theme, photo_url, description, nombre, tranche_age, tailles",
-      )
-      .order("nom");
+    const { data, error, sizeColumnsReady } = await listCostumesRows(supabase);
 
     if (error) {
       const code = classifySupabaseError(error.message);
@@ -139,7 +138,15 @@ export async function GET(request: Request) {
       .filter((c): c is CostumeDto => c != null);
 
     return NextResponse.json(
-      { ok: true, costumes, message: null, host: hostLabel() },
+      {
+        ok: true,
+        costumes,
+        message: null,
+        host: hostLabel(),
+        warning: sizeColumnsReady
+          ? null
+          : "Colonnes tranche_age / tailles absentes — exécutez docs/sql/costume-sizes.sql.",
+      },
       { headers: NO_STORE },
     );
   } catch (err) {
@@ -185,9 +192,9 @@ export async function POST(request: Request) {
     const nombre = Math.max(1, Number(formData.get("nombre") || 1) || 1);
     const tranche_age = parseTrancheAge(formData.get("tranche_age"));
     const tailles = parseTailles(formData);
-    const { data, error } = await supabase
-      .from("costumes")
-      .insert({
+    const { data, error, sizeFieldsSkipped } = await insertCostumeRow(
+      supabase,
+      {
         nom,
         theme: emptyToNull(formData.get("theme")),
         description: emptyToNull(formData.get("description")),
@@ -195,11 +202,8 @@ export async function POST(request: Request) {
         tranche_age,
         tailles,
         photo_url: null,
-      })
-      .select(
-        "id, nom, theme, photo_url, description, nombre, tranche_age, tailles",
-      )
-      .single();
+      },
+    );
 
     if (error || !data) {
       const code = classifySupabaseError(error?.message);
@@ -270,6 +274,9 @@ export async function POST(request: Request) {
         ok: true,
         costume: toCostume(data as Record<string, unknown>),
         host: hostLabel(),
+        warning: sizeFieldsSkipped
+          ? "Costume créé sans tranche d’âge / tailles — exécutez docs/sql/costume-sizes.sql."
+          : null,
       },
       { status: 201, headers: NO_STORE },
     );

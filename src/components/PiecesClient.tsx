@@ -66,7 +66,7 @@ export function PiecesClient() {
           body.message ||
             (res.status === 401
               ? "Connexion Cursor requise. Rouvrez l’app depuis Cursor."
-              : "Impossible de charger les pièces depuis Supabase."),
+              : "Impossible de charger les données depuis Supabase."),
         );
       }
     } catch {

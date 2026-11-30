@@ -6,6 +6,7 @@ import {
 } from "@/lib/supabase/classify-error";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { updateCostumeRow } from "@/lib/costume-columns";
 import {
   parseTailles,
   parseTrancheAge,
@@ -146,10 +147,11 @@ export async function PATCH(request: Request, context: Ctx) {
       }
     }
 
-    const { error } = await supabase
-      .from("costumes")
-      .update(updates)
-      .eq("id", id);
+    const { error, sizeFieldsSkipped } = await updateCostumeRow(
+      supabase,
+      id,
+      updates,
+    );
 
     if (error) {
       const code = classifySupabaseError(error.message);
@@ -159,7 +161,15 @@ export async function PATCH(request: Request, context: Ctx) {
       );
     }
 
-    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+    return NextResponse.json(
+      {
+        ok: true,
+        warning: sizeFieldsSkipped
+          ? "Enregistré sans tranche d’âge / tailles — exécutez docs/sql/costume-sizes.sql."
+          : null,
+      },
+      { headers: NO_STORE },
+    );
   } catch (err) {
     console.error("PATCH /api/costumes/[id] threw:", err);
     return NextResponse.json(

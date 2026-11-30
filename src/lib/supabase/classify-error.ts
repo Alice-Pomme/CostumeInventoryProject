@@ -22,7 +22,13 @@ export function classifySupabaseError(
   }
   if (
     lower.includes("could not find the table") ||
-    lower.includes("schema cache")
+    (lower.includes("schema cache") && lower.includes("table"))
+  ) {
+    return "schema_missing";
+  }
+  if (
+    (lower.includes("column") && lower.includes("does not exist")) ||
+    (lower.includes("could not find the") && lower.includes("column"))
   ) {
     return "schema_missing";
   }
@@ -43,12 +49,12 @@ export function messageForFailCode(code: SupabaseFailCode): string {
     case "bad_key":
       return "Clé Supabase invalide. Vérifiez SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY.";
     case "schema_missing":
-      return "Table « pieces » introuvable. Exécutez docs/sql/schema.sql dans le SQL Editor Supabase.";
+      return "Schéma Supabase incomplet. Exécutez docs/sql/schema.sql et docs/sql/costume-sizes.sql dans le SQL Editor.";
     case "permission":
       return "Accès refusé par Supabase. Vérifiez le rôle service et le schéma.";
     case "query_failed":
-      return "Impossible de charger les pièces depuis Supabase.";
+      return "Impossible de charger les données depuis Supabase.";
     default:
-      return "Erreur inattendue en chargeant les pièces.";
+      return "Erreur inattendue en chargeant les données.";
   }
 }

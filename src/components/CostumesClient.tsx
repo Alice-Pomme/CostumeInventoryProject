@@ -37,6 +37,7 @@ export function CostumesClient() {
   const [costumes, setCostumes] = useState<CostumeRow[]>([]);
   const [pieces, setPieces] = useState<PieceOption[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [schemaWarning, setSchemaWarning] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, startTransition] = useTransition();
@@ -52,17 +53,27 @@ export function CostumesClient() {
       ok?: boolean;
       costumes?: CostumeRow[];
       message?: string;
+      warning?: string | null;
     };
     const pBody = (await pRes.json()) as {
       ok?: boolean;
       pieces?: PieceOption[];
+      message?: string;
     };
 
     setCostumes(Array.isArray(cBody.costumes) ? cBody.costumes : []);
     setPieces(Array.isArray(pBody.pieces) ? pBody.pieces : []);
+    setSchemaWarning(
+      typeof cBody.warning === "string" && cBody.warning.trim()
+        ? cBody.warning
+        : null,
+    );
     setLoadError(
       cBody.ok
-        ? null
+        ? pBody.ok === false
+          ? pBody.message ||
+            "Costumes chargés, mais les pièces n’ont pas pu être listées."
+          : null
         : cBody.message || "Impossible de charger les costumes.",
     );
   }, []);
@@ -169,6 +180,14 @@ export function CostumesClient() {
           className="mb-6 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200"
         >
           {alert}
+        </p>
+      ) : null}
+      {schemaWarning ? (
+        <p
+          role="status"
+          className="mb-6 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+        >
+          {schemaWarning}
         </p>
       ) : null}
 
