@@ -9,13 +9,18 @@ import { getSupabaseUrl, hasSupabaseEnv } from "@/lib/supabase/env";
 import {
   insertCostumeRow,
   listCostumesRows,
+  updateCostumeRow,
 } from "@/lib/costume-columns";
+import {
+  coverFromPhotos,
+  photoUrlsFromRow,
+  resolveCostumePhotosFromForm,
+} from "@/lib/costume-photos";
 import {
   parseTailles,
   parseTrancheAge,
   taillesFromRow,
 } from "@/lib/costume-size";
-import { storeInventoryPhoto } from "@/lib/supabase/store-photo";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +31,7 @@ type CostumeDto = {
   nom: string;
   theme: string | null;
   photo_url: string | null;
+  photo_urls: string[];
   description: string | null;
   nombre: number;
   tranche_age: string | null;
@@ -59,6 +65,13 @@ function toCostume(row: Record<string, unknown>): CostumeDto | null {
       : row.tranche_age == null
         ? null
         : String(row.tranche_age);
+  const urls = photoUrlsFromRow(row);
+  const coverRaw =
+    typeof row.photo_url === "string"
+      ? row.photo_url
+      : row.photo_url == null
+        ? null
+        : String(row.photo_url);
   return {
     id,
     nom,
@@ -68,12 +81,8 @@ function toCostume(row: Record<string, unknown>): CostumeDto | null {
         : row.theme == null
           ? null
           : String(row.theme),
-    photo_url:
-      typeof row.photo_url === "string"
-        ? row.photo_url
-        : row.photo_url == null
-          ? null
-          : String(row.photo_url),
+    photo_url: coverFromPhotos(urls, coverRaw),
+    photo_urls: urls,
     description:
       typeof row.description === "string"
         ? row.description
@@ -118,7 +127,8 @@ export async function GET(request: Request) {
 
   try {
     const supabase = createServiceClient();
-    const { data, error, sizeColumnsReady } = await listCostumesRows(supabase);
+    const { data, error, sizeColumnsReady, photoUrlsReady } =
+      await listCostumesRows(supabase);
 
     if (error) {
       const code = classifySupabaseError(error.message);
@@ -137,15 +147,25 @@ export async function GET(request: Request) {
       .map((row) => toCostume(row as Record<string, unknown>))
       .filter((c): c is CostumeDto => c != null);
 
+    const warnings: string[] = [];
+    if (!sizeColumnsReady) {
+      warnings.push(
+        "Colonnes tranche_age / tailles absentes — exécutez docs/sql/costume-sizes.sql.",
+      );
+    }
+    if (!photoUrlsReady) {
+      warnings.push(
+        "Colonne photo_urls absente — une seule photo (couverture) est utilisée. Exécutez docs/sql/costume-photos.sql.",
+      );
+    }
+
     return NextResponse.json(
       {
         ok: true,
         costumes,
         message: null,
         host: hostLabel(),
-        warning: sizeColumnsReady
-          ? null
-          : "Colonnes tranche_age / tailles absentes — exécutez docs/sql/costume-sizes.sql.",
+        warning: warnings.length ? warnings.join(" ") : null,
       },
       { headers: NO_STORE },
     );
@@ -192,9 +212,8 @@ export async function POST(request: Request) {
     const nombre = Math.max(1, Number(formData.get("nombre") || 1) || 1);
     const tranche_age = parseTrancheAge(formData.get("tranche_age"));
     const tailles = parseTailles(formData);
-    const { data, error, sizeFieldsSkipped } = await insertCostumeRow(
-      supabase,
-      {
+    const { data, error, sizeFieldsSkipped, photoUrlsSkipped } =
+      await insertCostumeRow(supabase, {
         nom,
         theme: emptyToNull(formData.get("theme")),
         description: emptyToNull(formData.get("description")),
@@ -202,8 +221,8 @@ export async function POST(request: Request) {
         tranche_age,
         tailles,
         photo_url: null,
-      },
-    );
+        photo_urls: [],
+      });
 
     if (error || !data) {
       const code = classifySupabaseError(error?.message);
@@ -214,31 +233,41 @@ export async function POST(request: Request) {
     }
 
     const costumeId = String(data.id);
-    const photo = formData.get("photo");
-    if (photo instanceof File && photo.size > 0) {
-      try {
-        const photoPath = await storeInventoryPhoto(
-          `costumes/${costumeId}`,
-          photo,
-        );
-        await supabase
-          .from("costumes")
-          .update({ photo_url: photoPath })
-          .eq("id", costumeId);
-        (data as { photo_url: string | null }).photo_url = photoPath;
-      } catch (err) {
-        return NextResponse.json(
-          {
-            ok: true,
-            costume: toCostume(data as Record<string, unknown>),
-            warning:
-              err instanceof Error
-                ? err.message
-                : "Costume créé, mais la photo a échoué.",
-          },
-          { status: 201, headers: NO_STORE },
-        );
+    let photoWarning: string | null = null;
+    try {
+      const photos = await resolveCostumePhotosFromForm(formData, costumeId);
+      if (photos.photo_urls.length) {
+        const photoUpdate = await updateCostumeRow(supabase, costumeId, {
+          nom,
+          theme: emptyToNull(formData.get("theme")),
+          description: emptyToNull(formData.get("description")),
+          nombre,
+          tranche_age,
+          tailles,
+          photo_url: photos.photo_url,
+          photo_urls: photos.photo_urls,
+        });
+        if (!photoUpdate.error) {
+          (data as { photo_url: string | null }).photo_url = photos.photo_url;
+          (data as { photo_urls?: string[] }).photo_urls = photos.photo_urls;
+        }
+        if (photoUpdate.photoUrlsSkipped) {
+          photoWarning =
+            "Photos enregistrées en couverture seule — exécutez docs/sql/costume-photos.sql.";
+        }
       }
+    } catch (err) {
+      return NextResponse.json(
+        {
+          ok: true,
+          costume: toCostume(data as Record<string, unknown>),
+          warning:
+            err instanceof Error
+              ? err.message
+              : "Costume créé, mais les photos ont échoué.",
+        },
+        { status: 201, headers: NO_STORE },
+      );
     }
 
     const pieceIds = formData
@@ -269,14 +298,25 @@ export async function POST(request: Request) {
       }
     }
 
+    const warnings: string[] = [];
+    if (sizeFieldsSkipped) {
+      warnings.push(
+        "Costume créé sans tranche d’âge / tailles — exécutez docs/sql/costume-sizes.sql.",
+      );
+    }
+    if (photoUrlsSkipped || photoWarning) {
+      warnings.push(
+        photoWarning ||
+          "Multi-photos limitées — exécutez docs/sql/costume-photos.sql.",
+      );
+    }
+
     return NextResponse.json(
       {
         ok: true,
         costume: toCostume(data as Record<string, unknown>),
         host: hostLabel(),
-        warning: sizeFieldsSkipped
-          ? "Costume créé sans tranche d’âge / tailles — exécutez docs/sql/costume-sizes.sql."
-          : null,
+        warning: warnings.length ? warnings.join(" ") : null,
       },
       { status: 201, headers: NO_STORE },
     );

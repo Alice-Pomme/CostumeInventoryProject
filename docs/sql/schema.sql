@@ -38,6 +38,7 @@ create table if not exists public.costumes (
   nom text not null,
   theme text,
   photo_url text,
+  photo_urls text[] not null default '{}',
   description text,
   nombre integer not null default 1,
   tranche_age text,
@@ -60,6 +61,9 @@ alter table public.costumes
 
 alter table public.costumes
   add column if not exists tailles text[] not null default '{}';
+
+alter table public.costumes
+  add column if not exists photo_urls text[] not null default '{}';
 
 alter table public.costumes enable row level security;
 

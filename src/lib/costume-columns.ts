@@ -3,6 +3,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const COSTUME_SELECT_FULL =
+  "id, nom, theme, photo_url, photo_urls, description, nombre, tranche_age, tailles";
+
+export const COSTUME_SELECT_SIZES =
   "id, nom, theme, photo_url, description, nombre, tranche_age, tailles";
 
 export const COSTUME_SELECT_BASE =
@@ -19,11 +22,12 @@ export function isMissingColumnError(
     lower.includes("could not find the") ||
     (lower.includes("column") && lower.includes("schema cache")) ||
     lower.includes("tranche_age") ||
-    lower.includes("tailles")
+    lower.includes("tailles") ||
+    lower.includes("photo_urls")
   );
 }
 
-type CostumeWrite = {
+export type CostumeWrite = {
   nom: string;
   theme: string | null;
   description: string | null;
@@ -31,13 +35,23 @@ type CostumeWrite = {
   tranche_age: string | null;
   tailles: string[];
   photo_url?: string | null;
+  photo_urls?: string[] | null;
+};
+
+type ListResult = {
+  data: Record<string, unknown>[] | null;
+  error: { message: string } | null;
+  sizeColumnsReady: boolean;
+  photoUrlsReady: boolean;
 };
 
 /**
- * List costumes; if size columns are missing, fall back to base select
- * so the UI still loads before costume-sizes.sql is applied.
+ * List costumes with graceful column fallbacks
+ * (photo_urls → sizes → base).
  */
-export async function listCostumesRows(supabase: SupabaseClient) {
+export async function listCostumesRows(
+  supabase: SupabaseClient,
+): Promise<ListResult> {
   const full = await supabase
     .from("costumes")
     .select(COSTUME_SELECT_FULL)
@@ -45,9 +59,10 @@ export async function listCostumesRows(supabase: SupabaseClient) {
 
   if (!full.error) {
     return {
-      data: full.data,
-      error: null as null,
+      data: (full.data ?? []) as Record<string, unknown>[],
+      error: null,
       sizeColumnsReady: true,
+      photoUrlsReady: true,
     };
   }
 
@@ -56,6 +71,30 @@ export async function listCostumesRows(supabase: SupabaseClient) {
       data: null,
       error: full.error,
       sizeColumnsReady: false,
+      photoUrlsReady: false,
+    };
+  }
+
+  const sizes = await supabase
+    .from("costumes")
+    .select(COSTUME_SELECT_SIZES)
+    .order("nom");
+
+  if (!sizes.error) {
+    return {
+      data: (sizes.data ?? []) as Record<string, unknown>[],
+      error: null,
+      sizeColumnsReady: true,
+      photoUrlsReady: false,
+    };
+  }
+
+  if (!isMissingColumnError(sizes.error.message)) {
+    return {
+      data: null,
+      error: sizes.error,
+      sizeColumnsReady: false,
+      photoUrlsReady: false,
     };
   }
 
@@ -65,109 +104,121 @@ export async function listCostumesRows(supabase: SupabaseClient) {
     .order("nom");
 
   return {
-    data: base.data,
+    data: (base.data ?? null) as Record<string, unknown>[] | null,
     error: base.error,
     sizeColumnsReady: false,
+    photoUrlsReady: false,
   };
 }
 
+function stripOptionalColumns(
+  row: CostumeWrite,
+  opts: { sizes: boolean; photoUrls: boolean },
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    nom: row.nom,
+    theme: row.theme,
+    description: row.description,
+    nombre: row.nombre,
+  };
+  if (row.photo_url !== undefined) out.photo_url = row.photo_url;
+  if (opts.sizes) {
+    out.tranche_age = row.tranche_age;
+    out.tailles = row.tailles;
+  }
+  if (opts.photoUrls && row.photo_urls !== undefined) {
+    out.photo_urls = row.photo_urls ?? [];
+  }
+  return out;
+}
+
 /**
- * Insert costume with size fields; on missing-column error, retry without them.
+ * Insert costume; retry without optional columns if missing.
  */
 export async function insertCostumeRow(
   supabase: SupabaseClient,
   row: CostumeWrite,
 ) {
-  const withSizes = await supabase
-    .from("costumes")
-    .insert({
-      nom: row.nom,
-      theme: row.theme,
-      description: row.description,
-      nombre: row.nombre,
-      tranche_age: row.tranche_age,
-      tailles: row.tailles,
-      photo_url: row.photo_url ?? null,
-    })
-    .select(COSTUME_SELECT_FULL)
-    .single();
+  const attempts: Array<{
+    sizes: boolean;
+    photoUrls: boolean;
+    select: string;
+  }> = [
+    { sizes: true, photoUrls: true, select: COSTUME_SELECT_FULL },
+    { sizes: true, photoUrls: false, select: COSTUME_SELECT_SIZES },
+    { sizes: false, photoUrls: false, select: COSTUME_SELECT_BASE },
+  ];
 
-  if (!withSizes.error && withSizes.data) {
-    return {
-      data: withSizes.data,
-      error: null as null,
-      sizeColumnsReady: true,
-      sizeFieldsSkipped: false,
-    };
+  let lastError: { message: string } | null = null;
+  for (const attempt of attempts) {
+    const payload = stripOptionalColumns(row, attempt);
+    const res = await supabase
+      .from("costumes")
+      .insert(payload)
+      .select(attempt.select)
+      .single();
+
+    if (!res.error && res.data) {
+      return {
+        data: res.data as unknown as Record<string, unknown>,
+        error: null as null,
+        sizeColumnsReady: attempt.sizes,
+        photoUrlsReady: attempt.photoUrls,
+        sizeFieldsSkipped: !attempt.sizes,
+        photoUrlsSkipped: !attempt.photoUrls && row.photo_urls != null,
+      };
+    }
+
+    lastError = res.error;
+    if (!isMissingColumnError(res.error?.message)) {
+      break;
+    }
   }
-
-  if (!isMissingColumnError(withSizes.error?.message)) {
-    return {
-      data: null,
-      error: withSizes.error,
-      sizeColumnsReady: false,
-      sizeFieldsSkipped: false,
-    };
-  }
-
-  const base = await supabase
-    .from("costumes")
-    .insert({
-      nom: row.nom,
-      theme: row.theme,
-      description: row.description,
-      nombre: row.nombre,
-      photo_url: row.photo_url ?? null,
-    })
-    .select(COSTUME_SELECT_BASE)
-    .single();
 
   return {
-    data: base.data,
-    error: base.error,
+    data: null,
+    error: lastError,
     sizeColumnsReady: false,
-    sizeFieldsSkipped: true,
+    photoUrlsReady: false,
+    sizeFieldsSkipped: false,
+    photoUrlsSkipped: false,
   };
 }
 
 /**
- * Update costume with size fields; retry without them if columns missing.
+ * Update costume; retry without optional columns if missing.
  */
 export async function updateCostumeRow(
   supabase: SupabaseClient,
   id: string,
-  row: CostumeWrite & { photo_url?: string },
+  row: CostumeWrite,
 ) {
-  const withSizes: Record<string, unknown> = {
-    nom: row.nom,
-    theme: row.theme,
-    description: row.description,
-    nombre: row.nombre,
-    tranche_age: row.tranche_age,
-    tailles: row.tailles,
-  };
-  if (row.photo_url !== undefined) withSizes.photo_url = row.photo_url;
+  const attempts: Array<{ sizes: boolean; photoUrls: boolean }> = [
+    { sizes: true, photoUrls: true },
+    { sizes: true, photoUrls: false },
+    { sizes: false, photoUrls: false },
+  ];
 
-  const first = await supabase.from("costumes").update(withSizes).eq("id", id);
-  if (!first.error) {
-    return { error: null as null, sizeFieldsSkipped: false };
+  let lastError: { message: string } | null = null;
+  for (const attempt of attempts) {
+    const payload = stripOptionalColumns(row, attempt);
+    const res = await supabase.from("costumes").update(payload).eq("id", id);
+    if (!res.error) {
+      return {
+        error: null as null,
+        sizeFieldsSkipped: !attempt.sizes,
+        photoUrlsSkipped: !attempt.photoUrls && row.photo_urls != null,
+      };
+    }
+    lastError = res.error;
+    if (!isMissingColumnError(res.error.message)) {
+      break;
+    }
   }
 
-  if (!isMissingColumnError(first.error.message)) {
-    return { error: first.error, sizeFieldsSkipped: false };
-  }
-
-  const base: Record<string, unknown> = {
-    nom: row.nom,
-    theme: row.theme,
-    description: row.description,
-    nombre: row.nombre,
-  };
-  if (row.photo_url !== undefined) base.photo_url = row.photo_url;
-
-  const second = await supabase.from("costumes").update(base).eq("id", id);
   return {
-    error: second.error,
-    sizeFieldsSkipped: true,
+    error: lastError,
+    sizeFieldsSkipped: false,
+    photoUrlsSkipped: false,
   };
 }

@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Pencil } from "lucide-react";
+import { CostumePhotoGallery } from "@/components/CostumePhotoGallery";
 import {
   formatTailles,
   formatTrancheAge,
 } from "@/components/CostumeSizeFields";
 import { FicheHabillage } from "@/components/FicheHabillage";
-import { SafeImage } from "@/components/SafeImage";
 import { Button, PageShell } from "@/components/ui";
+import { costumePhotoUrls } from "@/lib/costume-photo-urls";
 import type { CostumePieceWithPiece } from "@/types/database";
 
 type Costume = {
@@ -18,6 +19,7 @@ type Costume = {
   theme: string | null;
   description: string | null;
   photo_url: string | null;
+  photo_urls?: string[] | null;
   nombre?: number | null;
   tranche_age?: string | null;
   tailles?: string[] | null;
@@ -109,17 +111,13 @@ export function CostumePrintClient({ costumeId }: { costumeId: string }) {
         </div>
       }
     >
-      <div className="mb-8 flex flex-wrap items-start gap-6 print:hidden">
-        <SafeImage
-          src={costume.photo_url}
-          className="h-40 w-40 rounded object-cover"
-          fallback={
-            <div className="flex h-40 w-40 items-center justify-center rounded bg-zinc-100 text-sm text-zinc-400 dark:bg-zinc-900">
-              Photo
-            </div>
-          }
+      <div className="mb-8 space-y-4 print:hidden">
+        <CostumePhotoGallery
+          urls={costumePhotoUrls(costume)}
+          coverUrl={costume.photo_url}
+          size="lg"
         />
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="min-w-0 space-y-2">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Quantité : {costume.nombre ?? 1}
             {costume.theme ? ` · Thème : ${costume.theme}` : ""}
@@ -144,6 +142,14 @@ export function CostumePrintClient({ costumeId }: { costumeId: string }) {
             Imprimer
           </Button>
         </div>
+      </div>
+
+      <div className="mb-6 hidden print:block">
+        <CostumePhotoGallery
+          urls={costumePhotoUrls(costume)}
+          coverUrl={costume.photo_url}
+          size="md"
+        />
       </div>
 
       <FicheHabillage

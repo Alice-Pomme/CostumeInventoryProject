@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CostumeHabillagePanel } from "@/components/CostumeHabillagePanel";
+import { CostumePhotosField } from "@/components/CostumePhotosField";
 import { CostumeSizeFields } from "@/components/CostumeSizeFields";
-import { PhotoDropzone } from "@/components/PhotoDropzone";
 import { PieceSearchPicker } from "@/components/PieceSearchPicker";
 import {
   Button,
@@ -14,7 +14,7 @@ import {
   TextArea,
   TextInput,
 } from "@/components/ui";
-import { safeImageSrc } from "@/lib/safe-image-url";
+import { costumePhotoUrls } from "@/lib/costume-photo-urls";
 import type { CostumePieceWithPiece } from "@/types/database";
 
 type Costume = {
@@ -23,6 +23,7 @@ type Costume = {
   theme: string | null;
   description: string | null;
   photo_url: string | null;
+  photo_urls?: string[] | null;
   nombre?: number | null;
   tranche_age?: string | null;
   tailles?: string[] | null;
@@ -240,12 +241,9 @@ export function CostumeEditClient({ costumeId }: { costumeId: string }) {
           </Field>
         </div>
         <div className="sm:col-span-2">
-          <h3 className="mb-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
-            Photo
-          </h3>
-          <PhotoDropzone
-            existingUrl={safeImageSrc(costume.photo_url)}
-            required={false}
+          <CostumePhotosField
+            existingUrls={costumePhotoUrls(costume)}
+            coverUrl={costume.photo_url}
           />
         </div>
       </form>

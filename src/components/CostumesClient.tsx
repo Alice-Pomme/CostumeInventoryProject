@@ -4,21 +4,23 @@ import { useCallback, useEffect, useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { CostumePhotosField } from "@/components/CostumePhotosField";
 import {
   CostumeSizeFields,
   formatTailles,
   formatTrancheAge,
 } from "@/components/CostumeSizeFields";
-import { PhotoDropzone } from "@/components/PhotoDropzone";
 import { PieceSearchPicker } from "@/components/PieceSearchPicker";
 import { SafeImage } from "@/components/SafeImage";
 import { Button, Field, PageShell, TextArea, TextInput } from "@/components/ui";
+import { costumePhotoUrls } from "@/lib/costume-photo-urls";
 
 type CostumeRow = {
   id: string;
   nom: string;
   theme: string | null;
   photo_url: string | null;
+  photo_urls?: string[];
   description: string | null;
   nombre?: number;
   tranche_age?: string | null;
@@ -217,7 +219,7 @@ export function CostumesClient() {
                 className="flex min-w-0 flex-1 items-center gap-4 transition hover:opacity-90"
               >
                 <SafeImage
-                  src={costume.photo_url}
+                  src={costume.photo_url || costumePhotoUrls(costume)[0]}
                   className="h-16 w-16 shrink-0 rounded object-cover"
                   fallback={
                     <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded bg-zinc-100 text-[10px] text-zinc-400 dark:bg-zinc-900">
@@ -351,10 +353,7 @@ export function CostumesClient() {
                 </Field>
               </div>
               <div className="sm:col-span-2">
-                <h3 className="mb-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                  Photo
-                </h3>
-                <PhotoDropzone required={false} />
+                <CostumePhotosField />
               </div>
               <div className="sm:col-span-2">
                 <h3 className="mb-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">

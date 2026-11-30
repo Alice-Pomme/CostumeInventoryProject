@@ -7,11 +7,11 @@ import {
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { updateCostumeRow } from "@/lib/costume-columns";
+import { resolveCostumePhotosFromForm } from "@/lib/costume-photos";
 import {
   parseTailles,
   parseTrancheAge,
 } from "@/lib/costume-size";
-import { storeInventoryPhoto } from "@/lib/supabase/store-photo";
 
 export const dynamic = "force-dynamic";
 
@@ -114,44 +114,36 @@ export async function PATCH(request: Request, context: Ctx) {
     }
 
     const supabase = createServiceClient();
-    const updates: {
-      nom: string;
-      theme: string | null;
-      description: string | null;
-      nombre: number;
-      tranche_age: string | null;
-      tailles: string[];
-      photo_url?: string;
-    } = {
+    let photo_url: string | null | undefined;
+    let photo_urls: string[] | undefined;
+    try {
+      const photos = await resolveCostumePhotosFromForm(formData, id);
+      photo_url = photos.photo_url;
+      photo_urls = photos.photo_urls;
+    } catch (err) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message:
+            err instanceof Error ? err.message : "Échec du téléversement photo.",
+        },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+
+    const updates = {
       nom,
       theme: emptyToNull(formData.get("theme")),
       description: emptyToNull(formData.get("description")),
       nombre: Math.max(1, Number(formData.get("nombre") || 1) || 1),
       tranche_age: parseTrancheAge(formData.get("tranche_age")),
       tailles: parseTailles(formData),
+      photo_url,
+      photo_urls,
     };
 
-    const photo = formData.get("photo");
-    if (photo instanceof File && photo.size > 0) {
-      try {
-        updates.photo_url = await storeInventoryPhoto(`costumes/${id}`, photo);
-      } catch (err) {
-        return NextResponse.json(
-          {
-            ok: false,
-            message:
-              err instanceof Error ? err.message : "Échec du téléversement photo.",
-          },
-          { status: 400, headers: NO_STORE },
-        );
-      }
-    }
-
-    const { error, sizeFieldsSkipped } = await updateCostumeRow(
-      supabase,
-      id,
-      updates,
-    );
+    const { error, sizeFieldsSkipped, photoUrlsSkipped } =
+      await updateCostumeRow(supabase, id, updates);
 
     if (error) {
       const code = classifySupabaseError(error.message);
@@ -161,12 +153,22 @@ export async function PATCH(request: Request, context: Ctx) {
       );
     }
 
+    const warnings: string[] = [];
+    if (sizeFieldsSkipped) {
+      warnings.push(
+        "Enregistré sans tranche d’âge / tailles — exécutez docs/sql/costume-sizes.sql.",
+      );
+    }
+    if (photoUrlsSkipped) {
+      warnings.push(
+        "Multi-photos limitées à la couverture — exécutez docs/sql/costume-photos.sql.",
+      );
+    }
+
     return NextResponse.json(
       {
         ok: true,
-        warning: sizeFieldsSkipped
-          ? "Enregistré sans tranche d’âge / tailles — exécutez docs/sql/costume-sizes.sql."
-          : null,
+        warning: warnings.length ? warnings.join(" ") : null,
       },
       { headers: NO_STORE },
     );
