@@ -6,6 +6,11 @@ import {
 } from "@/lib/supabase/classify-error";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { getSupabaseUrl, hasSupabaseEnv } from "@/lib/supabase/env";
+import {
+  parseTailles,
+  parseTrancheAge,
+  taillesFromRow,
+} from "@/lib/costume-size";
 import { storeInventoryPhoto } from "@/lib/supabase/store-photo";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +24,8 @@ type CostumeDto = {
   photo_url: string | null;
   description: string | null;
   nombre: number;
+  tranche_age: string | null;
+  tailles: string[];
 };
 
 function hostLabel(): string | null {
@@ -42,6 +49,12 @@ function toCostume(row: Record<string, unknown>): CostumeDto | null {
   const nom = row.nom == null ? "" : String(row.nom);
   if (!id || !nom.trim()) return null;
   const nombreRaw = row.nombre;
+  const tranche =
+    typeof row.tranche_age === "string"
+      ? row.tranche_age
+      : row.tranche_age == null
+        ? null
+        : String(row.tranche_age);
   return {
     id,
     nom,
@@ -69,6 +82,8 @@ function toCostume(row: Record<string, unknown>): CostumeDto | null {
         : nombreRaw == null
           ? 1
           : Number(nombreRaw) || 1,
+    tranche_age: tranche && tranche.trim() ? tranche : null,
+    tailles: taillesFromRow(row.tailles),
   };
 }
 
@@ -101,7 +116,9 @@ export async function GET(request: Request) {
     const supabase = createServiceClient();
     const { data, error } = await supabase
       .from("costumes")
-      .select("id, nom, theme, photo_url, description, nombre")
+      .select(
+        "id, nom, theme, photo_url, description, nombre, tranche_age, tailles",
+      )
       .order("nom");
 
     if (error) {
@@ -166,6 +183,8 @@ export async function POST(request: Request) {
 
     const supabase = createServiceClient();
     const nombre = Math.max(1, Number(formData.get("nombre") || 1) || 1);
+    const tranche_age = parseTrancheAge(formData.get("tranche_age"));
+    const tailles = parseTailles(formData);
     const { data, error } = await supabase
       .from("costumes")
       .insert({
@@ -173,9 +192,13 @@ export async function POST(request: Request) {
         theme: emptyToNull(formData.get("theme")),
         description: emptyToNull(formData.get("description")),
         nombre,
+        tranche_age,
+        tailles,
         photo_url: null,
       })
-      .select("id, nom, theme, photo_url, description, nombre")
+      .select(
+        "id, nom, theme, photo_url, description, nombre, tranche_age, tailles",
+      )
       .single();
 
     if (error || !data) {

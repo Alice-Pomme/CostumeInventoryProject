@@ -2,10 +2,11 @@ import { AppNav } from "@/components/AppNav";
 import { PiecesClient } from "@/components/PiecesClient";
 import { PageShell } from "@/components/ui";
 
+export const dynamic = "force-dynamic";
+
 /**
- * Static shell — data loads in the browser via GET /api/pieces.
- * The published host injects Cursor identity onto the Request for route
- * handlers; RSC headers() was seeing missing_header and blocking Supabase.
+ * Data loads in the browser via GET /api/pieces.
+ * force-dynamic avoids a stale static shell after photo-field publishes.
  */
 export default function PiecesPage() {
   return (

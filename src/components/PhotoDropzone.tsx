@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type DragEvent, type ChangeEvent } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, Upload, X } from "lucide-react";
 import { safeImageSrc } from "@/lib/safe-image-url";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
@@ -14,6 +14,10 @@ type Props = {
   required?: boolean;
 };
 
+/**
+ * Dedicated photo control: drag/drop zone + visible Parcourir button.
+ * Do not wrap this in <Field>/<label> — it already uses its own label.
+ */
 export function PhotoDropzone({
   name = "photo",
   existingUrl = null,
@@ -66,7 +70,7 @@ export function PhotoDropzone({
     applyFile(e.target.files?.[0]);
   }
 
-  function onDrop(e: DragEvent<HTMLLabelElement>) {
+  function onDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setDragging(false);
     applyFile(e.dataTransfer.files?.[0]);
@@ -75,9 +79,17 @@ export function PhotoDropzone({
   const shown = preview || safeImageSrc(existingUrl);
 
   return (
-    <div className="space-y-2">
-      <label
-        htmlFor={inputId}
+    <div className="space-y-3" data-photo-dropzone="true">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => inputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
         onDragEnter={(e) => {
           e.preventDefault();
           setDragging(true);
@@ -91,11 +103,12 @@ export function PhotoDropzone({
           setDragging(false);
         }}
         onDrop={onDrop}
-        className={`flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center transition ${
+        className={`flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center transition ${
           dragging
-            ? "border-zinc-800 bg-zinc-100 dark:border-zinc-200 dark:bg-zinc-900"
-            : "border-zinc-300 bg-zinc-50 hover:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-500"
+            ? "border-zinc-900 bg-zinc-100 dark:border-zinc-100 dark:bg-zinc-900"
+            : "border-zinc-400 bg-zinc-50 hover:border-zinc-700 dark:border-zinc-600 dark:bg-zinc-950 dark:hover:border-zinc-300"
         }`}
+        aria-label="Zone de dépôt photo"
       >
         {shown ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -105,44 +118,51 @@ export function PhotoDropzone({
             className="max-h-40 w-auto rounded object-contain"
           />
         ) : (
-          <ImagePlus
-            className="h-8 w-8 text-zinc-400"
-            aria-hidden
-          />
+          <ImagePlus className="h-10 w-10 text-zinc-500" aria-hidden />
         )}
-        <span className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
+        <span className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
           {fileName
             ? fileName
             : shown
-              ? "Glisser une nouvelle photo ou cliquer"
+              ? "Remplacer la photo"
               : "Glisser-déposer une photo ici"}
         </span>
-        <span className="text-xs text-zinc-500">
-          ou cliquer pour parcourir · JPEG, PNG, WebP, GIF · max. 8 Mo
+        <span className="text-sm text-zinc-600 dark:text-zinc-400">
+          JPEG, PNG, WebP ou GIF · max. 8 Mo
         </span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-900 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-900"
+        >
+          <Upload className="h-4 w-4" />
+          Parcourir…
+        </button>
+        {preview ? (
+          <button
+            type="button"
+            onClick={clearFile}
+            className="inline-flex items-center gap-1 text-sm text-zinc-600 underline-offset-2 hover:underline dark:text-zinc-400"
+          >
+            <X className="h-3.5 w-3.5" />
+            Retirer
+          </button>
+        ) : null}
         <input
           ref={inputRef}
           id={inputId}
-          // Only submit the field when a file is chosen (avoids empty File crashes).
           name={fileName ? name : undefined}
           type="file"
           accept={ACCEPT}
           required={required && !existingUrl && !fileName}
           onChange={onInputChange}
-          className="sr-only"
+          className="block w-full max-w-md text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-900 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white dark:text-zinc-200 dark:file:bg-zinc-100 dark:file:text-zinc-900"
         />
-      </label>
-      {preview ? (
-        <button
-          type="button"
-          onClick={clearFile}
-          className="inline-flex items-center gap-1 text-xs text-zinc-600 underline-offset-2 hover:underline dark:text-zinc-400"
-        >
-          <X className="h-3 w-3" />
-          Retirer la photo sélectionnée
-        </button>
-      ) : null}
-      {error ? <p className="text-xs text-red-600">{error}</p> : null}
+      </div>
+      {error ? <p className="text-sm text-red-600">{error}</p> : null}
     </div>
   );
 }

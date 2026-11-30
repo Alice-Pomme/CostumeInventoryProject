@@ -2,6 +2,10 @@
 
 import { Printer } from "lucide-react";
 import type { CostumePieceWithPiece } from "@/types/database";
+import {
+  formatTailles,
+  formatTrancheAge,
+} from "@/components/CostumeSizeFields";
 import { SafeImage } from "@/components/SafeImage";
 import { Button } from "@/components/ui";
 
@@ -10,12 +14,16 @@ export function FicheHabillage({
   theme,
   description,
   nombre,
+  trancheAge,
+  tailles,
   items,
 }: {
   costumeNom: string;
   theme?: string | null;
   description?: string | null;
   nombre?: number | null;
+  trancheAge?: string | null;
+  tailles?: string[] | null;
   items: CostumePieceWithPiece[];
 }) {
   const ordered = [...items].sort(
@@ -43,6 +51,16 @@ export function FicheHabillage({
           {nombre != null && nombre > 0 ? (
             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
               Nombre : {nombre}
+            </p>
+          ) : null}
+          {formatTrancheAge(trancheAge) ? (
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Tranche d’âge : {formatTrancheAge(trancheAge)}
+            </p>
+          ) : null}
+          {formatTailles(tailles) ? (
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Tailles : {formatTailles(tailles)}
             </p>
           ) : null}
           {description ? (

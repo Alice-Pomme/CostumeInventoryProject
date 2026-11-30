@@ -4,6 +4,11 @@ import { useCallback, useEffect, useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  CostumeSizeFields,
+  formatTailles,
+  formatTrancheAge,
+} from "@/components/CostumeSizeFields";
 import { PhotoDropzone } from "@/components/PhotoDropzone";
 import { PieceSearchPicker } from "@/components/PieceSearchPicker";
 import { SafeImage } from "@/components/SafeImage";
@@ -16,6 +21,8 @@ type CostumeRow = {
   photo_url: string | null;
   description: string | null;
   nombre?: number;
+  tranche_age?: string | null;
+  tailles?: string[];
 };
 
 type PieceOption = {
@@ -206,6 +213,12 @@ export function CostumesClient() {
                   <p className="mt-0.5 text-sm text-zinc-500">
                     Quantité : {costume.nombre ?? 1}
                     {costume.theme ? ` · ${costume.theme}` : ""}
+                    {formatTrancheAge(costume.tranche_age)
+                      ? ` · ${formatTrancheAge(costume.tranche_age)}`
+                      : ""}
+                    {formatTailles(costume.tailles)
+                      ? ` · ${formatTailles(costume.tailles)}`
+                      : ""}
                   </p>
                   {costume.description ? (
                     <p className="mt-1 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">
@@ -309,6 +322,7 @@ export function CostumesClient() {
                   defaultValue={1}
                 />
               </Field>
+              <CostumeSizeFields />
               <div className="sm:col-span-2">
                 <Field label="Description / note">
                   <TextArea

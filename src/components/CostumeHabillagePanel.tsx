@@ -148,6 +148,8 @@ export function CostumeHabillagePanel({
   theme,
   description,
   nombre,
+  trancheAge,
+  tailles,
   items,
   onChanged,
   showFiche = true,
@@ -157,6 +159,8 @@ export function CostumeHabillagePanel({
   theme?: string | null;
   description?: string | null;
   nombre?: number | null;
+  trancheAge?: string | null;
+  tailles?: string[] | null;
   items: CostumePieceWithPiece[];
   onChanged?: () => void;
   showFiche?: boolean;
@@ -249,6 +253,8 @@ export function CostumeHabillagePanel({
           theme={theme}
           description={description}
           nombre={nombre}
+          trancheAge={trancheAge}
+          tailles={tailles}
           items={optimistic}
         />
       ) : null}

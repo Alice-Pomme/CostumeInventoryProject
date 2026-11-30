@@ -171,15 +171,18 @@ export function PiecesClient() {
             />
           </Field>
           <div
-            className="sm:col-span-2 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"
+            className="sm:col-span-2 space-y-2 rounded-lg border-2 border-zinc-300 bg-white p-4 dark:border-zinc-600 dark:bg-zinc-950"
             data-testid="nouvelle-piece-photo"
+            id="nouvelle-piece-photo"
           >
-            <Field label="Photo">
-              <p className="mb-2 text-xs text-zinc-500">
-                Optionnel — glisser-déposer ou parcourir (JPEG, PNG, WebP, GIF).
-              </p>
-              <PhotoDropzone required={false} />
-            </Field>
+            <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+              Photo de la pièce
+            </h3>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Champ dédié — glisser-déposer, Parcourir…, ou choisir un fichier
+              ci-dessous (optionnel).
+            </p>
+            <PhotoDropzone required={false} />
           </div>
           <div className="sm:col-span-2">
             <Field label="Notes">

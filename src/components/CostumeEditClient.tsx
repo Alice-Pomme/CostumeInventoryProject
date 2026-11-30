@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CostumeHabillagePanel } from "@/components/CostumeHabillagePanel";
+import { CostumeSizeFields } from "@/components/CostumeSizeFields";
 import { PhotoDropzone } from "@/components/PhotoDropzone";
 import { PieceSearchPicker } from "@/components/PieceSearchPicker";
 import {
@@ -23,6 +24,8 @@ type Costume = {
   description: string | null;
   photo_url: string | null;
   nombre?: number | null;
+  tranche_age?: string | null;
+  tailles?: string[] | null;
 };
 
 type PieceOption = {
@@ -224,6 +227,10 @@ export function CostumeEditClient({ costumeId }: { costumeId: string }) {
             defaultValue={costume.nombre ?? 1}
           />
         </Field>
+        <CostumeSizeFields
+          defaultTrancheAge={costume.tranche_age}
+          defaultTailles={costume.tailles}
+        />
         <div className="sm:col-span-2">
           <Field label="Description / note">
             <TextArea

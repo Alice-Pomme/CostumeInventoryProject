@@ -40,13 +40,26 @@ create table if not exists public.costumes (
   photo_url text,
   description text,
   nombre integer not null default 1,
+  tranche_age text,
+  tailles text[] not null default '{}',
   created_at timestamptz default now(),
-  updated_at timestamptz default now()
+  updated_at timestamptz default now(),
+  constraint costumes_tranche_age_check
+    check (
+      tranche_age is null
+      or tranche_age in ('enfant', 'adolescent', 'adulte')
+    )
 );
 
 -- Existing projects: add nombre if missing
 alter table public.costumes
   add column if not exists nombre integer not null default 1;
+
+alter table public.costumes
+  add column if not exists tranche_age text;
+
+alter table public.costumes
+  add column if not exists tailles text[] not null default '{}';
 
 alter table public.costumes enable row level security;
 

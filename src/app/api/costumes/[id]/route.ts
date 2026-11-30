@@ -6,6 +6,10 @@ import {
 } from "@/lib/supabase/classify-error";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import {
+  parseTailles,
+  parseTrancheAge,
+} from "@/lib/costume-size";
 import { storeInventoryPhoto } from "@/lib/supabase/store-photo";
 
 export const dynamic = "force-dynamic";
@@ -114,12 +118,16 @@ export async function PATCH(request: Request, context: Ctx) {
       theme: string | null;
       description: string | null;
       nombre: number;
+      tranche_age: string | null;
+      tailles: string[];
       photo_url?: string;
     } = {
       nom,
       theme: emptyToNull(formData.get("theme")),
       description: emptyToNull(formData.get("description")),
       nombre: Math.max(1, Number(formData.get("nombre") || 1) || 1),
+      tranche_age: parseTrancheAge(formData.get("tranche_age")),
+      tailles: parseTailles(formData),
     };
 
     const photo = formData.get("photo");

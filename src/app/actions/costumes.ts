@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { friendlyDbError } from "@/lib/db-errors";
+import { parseTailles, parseTrancheAge } from "@/lib/costume-size";
 import { createClient } from "@/lib/supabase/server";
 import { sanitizeStoredImageUrl } from "@/lib/safe-image-url";
 
@@ -35,6 +36,8 @@ export async function createCostume(formData: FormData) {
       theme: emptyToNull(formData.get("theme")),
       description: emptyToNull(formData.get("description")),
       nombre,
+      tranche_age: parseTrancheAge(formData.get("tranche_age")),
+      tailles: parseTailles(formData),
       photo_url: photoUrlFromForm(formData),
     })
     .select("id")
@@ -58,6 +61,8 @@ export async function updateCostume(costumeId: string, formData: FormData) {
       theme: emptyToNull(formData.get("theme")),
       description: emptyToNull(formData.get("description")),
       nombre,
+      tranche_age: parseTrancheAge(formData.get("tranche_age")),
+      tailles: parseTailles(formData),
       photo_url: photoUrlFromForm(formData),
     })
     .eq("id", costumeId);

@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Pencil } from "lucide-react";
+import {
+  formatTailles,
+  formatTrancheAge,
+} from "@/components/CostumeSizeFields";
 import { FicheHabillage } from "@/components/FicheHabillage";
 import { SafeImage } from "@/components/SafeImage";
 import { Button, PageShell } from "@/components/ui";
@@ -15,6 +19,8 @@ type Costume = {
   description: string | null;
   photo_url: string | null;
   nombre?: number | null;
+  tranche_age?: string | null;
+  tailles?: string[] | null;
 };
 
 export function CostumePrintClient({ costumeId }: { costumeId: string }) {
@@ -117,6 +123,12 @@ export function CostumePrintClient({ costumeId }: { costumeId: string }) {
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Quantité : {costume.nombre ?? 1}
             {costume.theme ? ` · Thème : ${costume.theme}` : ""}
+            {formatTrancheAge(costume.tranche_age)
+              ? ` · ${formatTrancheAge(costume.tranche_age)}`
+              : ""}
+            {formatTailles(costume.tailles)
+              ? ` · Tailles : ${formatTailles(costume.tailles)}`
+              : ""}
           </p>
           {costume.description ? (
             <p className="text-sm text-zinc-700 dark:text-zinc-300">
@@ -139,6 +151,8 @@ export function CostumePrintClient({ costumeId }: { costumeId: string }) {
         theme={costume.theme}
         description={costume.description}
         nombre={costume.nombre}
+        trancheAge={costume.tranche_age}
+        tailles={costume.tailles}
         items={links}
       />
     </PageShell>

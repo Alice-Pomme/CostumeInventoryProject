@@ -85,6 +85,8 @@ export interface Database {
           photo_url: string | null;
           description: string | null;
           nombre: number | null;
+          tranche_age: string | null;
+          tailles: string[] | null;
           created_at: string | null;
           updated_at: string | null;
         };
@@ -95,6 +97,8 @@ export interface Database {
           photo_url?: string | null;
           description?: string | null;
           nombre?: number | null;
+          tranche_age?: string | null;
+          tailles?: string[] | null;
           created_at?: string | null;
           updated_at?: string | null;
         };
@@ -105,6 +109,8 @@ export interface Database {
           photo_url?: string | null;
           description?: string | null;
           nombre?: number | null;
+          tranche_age?: string | null;
+          tailles?: string[] | null;
           created_at?: string | null;
           updated_at?: string | null;
         };
