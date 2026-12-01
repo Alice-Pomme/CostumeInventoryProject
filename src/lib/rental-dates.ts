@@ -63,3 +63,30 @@ export function reservationHoldEnd(
 ): string {
   return addDaysIso(dateFin, holdDays);
 }
+
+/**
+ * Inclusive calendar days from debut→fin (YYYY-MM-DD), UTC noon anchors.
+ * Used for admin calendar paint — never include post-rental hold days.
+ */
+export function eachDateInclusive(debut: string, fin: string): string[] {
+  if (!isIsoDate(debut) || !isIsoDate(fin) || fin < debut) return [];
+  const out: string[] = [];
+  const cur = new Date(`${debut}T12:00:00Z`);
+  const end = new Date(`${fin}T12:00:00Z`);
+  while (cur <= end) {
+    out.push(cur.toISOString().slice(0, 10));
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return out;
+}
+
+/** True when iso day falls inside rental début→fin (hold days excluded). */
+export function isRentalCalendarDay(
+  iso: string,
+  debut: string | null | undefined,
+  fin: string | null | undefined,
+): boolean {
+  if (!iso || !debut || !fin) return false;
+  if (!isIsoDate(iso) || !isIsoDate(debut) || !isIsoDate(fin)) return false;
+  return iso >= debut && iso <= fin;
+}

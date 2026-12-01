@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, PageShell } from "@/components/ui";
-import { COMMANDE_STATUT_LABELS, type CommandeStatut } from "@/types/database";
+import {
+  eachDateInclusive,
+  isRentalCalendarDay,
+} from "@/lib/rental-dates";
+import {
+  COMMANDE_STATUTS_RESERVANT,
+  COMMANDE_STATUT_LABELS,
+  type CommandeStatut,
+} from "@/types/database";
 
 type OrderSummary = {
   id: string;
@@ -45,7 +53,6 @@ export function AdminCommandesClient() {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
-  const [reserved, setReserved] = useState<Set<string>>(new Set());
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +70,6 @@ export function AdminCommandesClient() {
       const data = (await res.json()) as {
         ok: boolean;
         message?: string;
-        reserved_dates?: string[];
         commandes?: OrderSummary[];
         warnings?: string[];
       };
@@ -71,7 +77,6 @@ export function AdminCommandesClient() {
         setError(data.message ?? "Impossible de charger l’admin.");
         return;
       }
-      setReserved(new Set(data.reserved_dates ?? []));
       setOrders(data.commandes ?? []);
       setWarnings(data.warnings ?? []);
     } catch {
@@ -80,6 +85,25 @@ export function AdminCommandesClient() {
       setLoading(false);
     }
   }, []);
+
+  /** Paint red from each order’s début→fin only — never post-rental hold. */
+  const reserved = useMemo(() => {
+    const set = new Set<string>();
+    for (const o of orders) {
+      if (
+        !COMMANDE_STATUTS_RESERVANT.includes(
+          o.statut as (typeof COMMANDE_STATUTS_RESERVANT)[number],
+        )
+      ) {
+        continue;
+      }
+      if (!o.date_debut || !o.date_fin) continue;
+      for (const d of eachDateInclusive(o.date_debut, o.date_fin)) {
+        if (isRentalCalendarDay(d, o.date_debut, o.date_fin)) set.add(d);
+      }
+    }
+    return set;
+  }, [orders]);
 
   useEffect(() => {
     void load();
@@ -234,9 +258,8 @@ export function AdminCommandesClient() {
           })}
         </div>
         <p className="mt-2 text-xs text-zinc-500">
-          Les jours en rouge sont les dates de location réservantes (brouillon,
-          confirmée ou en cours). Les 5 jours de remise en état ne sont pas
-          affichés ici.
+          Rouge = dates de location (début → fin inclus). Les 5 jours de
+          lavage / remise en état ne sont pas marqués sur ce calendrier.
         </p>
       </section>
 

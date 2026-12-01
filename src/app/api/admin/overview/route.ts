@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
 import { summarizeAdminOrders, type AdminOrderRaw } from "@/lib/admin-orders";
 import { isMissingColumnError } from "@/lib/costume-columns";
+import { eachDateInclusive } from "@/lib/rental-dates";
 import {
   classifySupabaseError,
   messageForFailCode,
@@ -14,16 +15,28 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
-function eachDateInclusive(debut: string, fin: string): string[] {
-  const out: string[] = [];
-  const cur = new Date(`${debut}T12:00:00`);
-  const end = new Date(`${fin}T12:00:00`);
-  if (Number.isNaN(cur.getTime()) || Number.isNaN(end.getTime())) return out;
-  while (cur <= end) {
-    out.push(cur.toISOString().slice(0, 10));
-    cur.setDate(cur.getDate() + 1);
+function isReserving(statut: string): boolean {
+  return COMMANDE_STATUTS_RESERVANT.includes(
+    statut as (typeof COMMANDE_STATUTS_RESERVANT)[number],
+  );
+}
+
+/** Red calendar days = rental début→fin only (never +hold). */
+function rentalReservedDates(
+  orders: Array<{
+    statut: string;
+    date_debut: string | null;
+    date_fin: string | null;
+  }>,
+): string[] {
+  const reservedDates = new Set<string>();
+  for (const c of orders) {
+    if (!isReserving(c.statut) || !c.date_debut || !c.date_fin) continue;
+    for (const d of eachDateInclusive(c.date_debut, c.date_fin)) {
+      reservedDates.add(d);
+    }
   }
-  return out;
+  return [...reservedDates].sort();
 }
 
 export async function GET(request: Request) {
@@ -37,29 +50,23 @@ export async function GET(request: Request) {
 
   if (!hasSupabaseEnv()) {
     const { SAMPLE_COMMANDES } = await import("@/lib/commande-sample");
-    const reservedDates = new Set<string>();
-    for (const cmd of SAMPLE_COMMANDES) {
-      // Calendar: rental dates only (hold days stay off the red paint).
-      for (const d of eachDateInclusive(cmd.date_debut, cmd.date_fin)) {
-        reservedDates.add(d);
-      }
-    }
+    const commandes = SAMPLE_COMMANDES.map((c) => ({
+      id: c.id,
+      client_nom: c.client_nom,
+      date_debut: c.date_debut,
+      date_fin: c.date_fin,
+      statut: c.statut,
+      costume_count: c.costume_count,
+      member_ids: [c.id],
+    }));
     return NextResponse.json(
       {
         ok: true,
         sample: true,
-        reserved_dates: [...reservedDates].sort(),
-        commandes: SAMPLE_COMMANDES.map((c) => ({
-          id: c.id,
-          client_nom: c.client_nom,
-          date_debut: c.date_debut,
-          date_fin: c.date_fin,
-          statut: c.statut,
-          costume_count: c.costume_count,
-          member_ids: [c.id],
-        })),
+        reserved_dates: rentalReservedDates(commandes),
+        commandes,
         warnings: [
-          "Données d’exemple admin — liez Supabase pour les vraies commandes.",
+          "Données d’exemple — liez Supabase pour les vraies commandes.",
         ],
       },
       { headers: NO_STORE },
@@ -125,27 +132,16 @@ export async function GET(request: Request) {
 
     const summary = summarizeAdminOrders(rows, lignesByCmd);
 
-    const reservedDates = new Set<string>();
-    for (const c of summary) {
-      const reserving = COMMANDE_STATUTS_RESERVANT.includes(
-        c.statut as (typeof COMMANDE_STATUTS_RESERVANT)[number],
-      );
-      if (reserving && c.date_debut && c.date_fin) {
-        for (const d of eachDateInclusive(c.date_debut, c.date_fin)) {
-          reservedDates.add(d);
-        }
-      }
-    }
-
     return NextResponse.json(
       {
         ok: true,
-        reserved_dates: [...reservedDates].sort(),
+        reserved_dates: rentalReservedDates(summary),
         commandes: summary,
+        // Soft prototype note — full SQL is in docs/sql/commande-lignes.sql
         warnings: lignesReady
           ? []
           : [
-              "Table commande_lignes absente — commandes multi-costumes regroupées par client/dates. Exécutez docs/sql/commande-lignes.sql.",
+              "Note: lignes de commande non disponibles — regroupement par client et dates.",
             ],
       },
       { headers: NO_STORE },
