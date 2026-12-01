@@ -6,8 +6,11 @@ export const SAMPLE_COSTUMES = [
     nom: "Costume Soldat à paillettes",
     theme: "Parade",
     categorie: "Parade et spectacles",
-    photo_url: null as string | null,
-    photo_urls: [] as string[],
+    photo_url:
+      "https://images.unsplash.com/photo-1508807526345-15e9b5f4eaff?auto=format&fit=crop&w=400&h=400&q=80",
+    photo_urls: [
+      "https://images.unsplash.com/photo-1508807526345-15e9b5f4eaff?auto=format&fit=crop&w=400&h=400&q=80",
+    ],
     description:
       "Costume de soldat de bois scintillant — idéal pour les parades et spectacles.",
     tranche_age: "adulte",
@@ -23,8 +26,11 @@ export const SAMPLE_COSTUMES = [
     nom: "Costume Fée papillon",
     theme: "Féerie",
     categorie: "Princesses, Fées et Royauté",
-    photo_url: null as string | null,
-    photo_urls: [] as string[],
+    photo_url:
+      "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?auto=format&fit=crop&w=400&h=400&q=80",
+    photo_urls: [
+      "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?auto=format&fit=crop&w=400&h=400&q=80",
+    ],
     description: "Ailes et robe légères pour les scènes de forêt enchantée.",
     tranche_age: "enfant",
     tranches_age: ["enfant"],
@@ -39,8 +45,11 @@ export const SAMPLE_COSTUMES = [
     nom: "Costume Prince du Pôle Nord",
     theme: "Hiver",
     categorie: "Princesses, Fées et Royauté",
-    photo_url: null as string | null,
-    photo_urls: [] as string[],
+    photo_url:
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=400&h=400&q=80",
+    photo_urls: [
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=400&h=400&q=80",
+    ],
     description: "Manteau royal et accessoires pour tableaux hivernaux.",
     tranche_age: "adolescent",
     tranches_age: ["adolescent", "adulte"],

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { SafeImage } from "@/components/SafeImage";
 import { Button, PageShell } from "@/components/ui";
 import {
   eachDateInclusive,
@@ -26,6 +27,7 @@ type OrderSummary = {
 type OrderLine = {
   costume_id: string;
   nom: string;
+  photo_url?: string | null;
   quantite: number;
   prix_location: number;
 };
@@ -323,12 +325,24 @@ export function AdminCommandesClient() {
                 {lines.map((l) => (
                   <li
                     key={`${l.costume_id}-${l.nom}`}
-                    className="flex justify-between gap-3 px-4 py-3 text-sm"
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                   >
-                    <span className="font-medium text-zinc-900 dark:text-zinc-50">
-                      {l.nom}
-                    </span>
-                    <span className="text-zinc-600 dark:text-zinc-400">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <SafeImage
+                        src={l.photo_url}
+                        alt=""
+                        className="h-12 w-12 shrink-0 rounded object-cover"
+                        fallback={
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-zinc-100 text-[10px] text-zinc-400 dark:bg-zinc-900">
+                            Photo
+                          </div>
+                        }
+                      />
+                      <span className="truncate font-medium text-zinc-900 dark:text-zinc-50">
+                        {l.nom}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-zinc-600 dark:text-zinc-400">
                       × {l.quantite}
                     </span>
                   </li>
