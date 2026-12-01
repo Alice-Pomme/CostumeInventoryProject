@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
+import { resolveOrderMemberIds } from "@/lib/admin-order-resolve";
 import { isMissingColumnError } from "@/lib/costume-columns";
 import {
   classifySupabaseError,
@@ -26,7 +27,6 @@ export async function GET(request: Request, context: Ctx) {
   const { id } = await context.params;
 
   if (!hasSupabaseEnv()) {
-    // Sample: 16 soldats each need 1 pair of gloves → 16 gloves
     return NextResponse.json(
       {
         ok: true,
@@ -58,20 +58,17 @@ export async function GET(request: Request, context: Ctx) {
 
   try {
     const supabase = createServiceClient();
-    const { data: commande, error } = await supabase
-      .from("commandes")
-      .select("id, costume_id, quantite_costumes")
-      .eq("id", id)
-      .maybeSingle();
-
-    if (error) {
-      const code = classifySupabaseError(error.message);
+    const resolved = await resolveOrderMemberIds(supabase, id);
+    if (resolved.error) {
+      const code = classifySupabaseError(resolved.error.message);
       return NextResponse.json(
         { ok: false, message: messageForFailCode(code) },
         { status: 502, headers: NO_STORE },
       );
     }
-    if (!commande) {
+
+    const memberIds = resolved.memberIds;
+    if (!resolved.rows.some((r) => memberIds.includes(r.id))) {
       return NextResponse.json(
         { ok: false, message: "Commande introuvable." },
         { status: 404, headers: NO_STORE },
@@ -80,11 +77,14 @@ export async function GET(request: Request, context: Ctx) {
 
     const lignesRes = await supabase
       .from("commande_lignes")
-      .select("costume_id, quantite")
-      .eq("commande_id", id);
+      .select("commande_id, costume_id, quantite")
+      .in("commande_id", memberIds);
 
-    let costumeQtys = new Map<string, number>();
+    const costumeQtys = new Map<string, number>();
+    let usedLignes = false;
+
     if (!lignesRes.error && (lignesRes.data?.length ?? 0) > 0) {
+      usedLignes = true;
       for (const l of lignesRes.data ?? []) {
         costumeQtys.set(
           l.costume_id,
@@ -102,11 +102,17 @@ export async function GET(request: Request, context: Ctx) {
         { ok: false, message: messageForFailCode(code) },
         { status: 502, headers: NO_STORE },
       );
-    } else if (commande.costume_id) {
-      costumeQtys.set(
-        commande.costume_id,
-        Number(commande.quantite_costumes ?? 1),
-      );
+    }
+
+    if (!usedLignes) {
+      for (const row of resolved.rows) {
+        if (!memberIds.includes(row.id) || !row.costume_id) continue;
+        costumeQtys.set(
+          row.costume_id,
+          (costumeQtys.get(row.costume_id) ?? 0) +
+            Math.max(0, Number(row.quantite_costumes ?? 0)),
+        );
+      }
     }
 
     const costumeIds = [...costumeQtys.keys()];

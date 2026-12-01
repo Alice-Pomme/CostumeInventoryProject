@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
+import { summarizeAdminOrders, type AdminOrderRaw } from "@/lib/admin-orders";
 import { isMissingColumnError } from "@/lib/costume-columns";
 import {
   classifySupabaseError,
@@ -7,7 +8,6 @@ import {
 } from "@/lib/supabase/classify-error";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { reservationHoldEnd } from "@/lib/rental-dates";
 import { COMMANDE_STATUTS_RESERVANT } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -39,10 +39,8 @@ export async function GET(request: Request) {
     const { SAMPLE_COMMANDES } = await import("@/lib/commande-sample");
     const reservedDates = new Set<string>();
     for (const cmd of SAMPLE_COMMANDES) {
-      for (const d of eachDateInclusive(
-        cmd.date_debut,
-        reservationHoldEnd(cmd.date_fin),
-      )) {
+      // Calendar: rental dates only (hold days stay off the red paint).
+      for (const d of eachDateInclusive(cmd.date_debut, cmd.date_fin)) {
         reservedDates.add(d);
       }
     }
@@ -58,6 +56,7 @@ export async function GET(request: Request) {
           date_fin: c.date_fin,
           statut: c.statut,
           costume_count: c.costume_count,
+          member_ids: [c.id],
         })),
         warnings: [
           "Données d’exemple admin — liez Supabase pour les vraies commandes.",
@@ -84,8 +83,12 @@ export async function GET(request: Request) {
       );
     }
 
-    const ids = (commandes ?? []).map((c) => c.id);
-    let lignesByCmd = new Map<string, { costume_id: string; quantite: number }[]>();
+    const rows = (commandes ?? []) as AdminOrderRaw[];
+    const ids = rows.map((c) => c.id);
+    const lignesByCmd = new Map<
+      string,
+      { costume_id: string; quantite: number }[]
+    >();
     let lignesReady = true;
 
     if (ids.length) {
@@ -120,33 +123,19 @@ export async function GET(request: Request) {
       }
     }
 
+    const summary = summarizeAdminOrders(rows, lignesByCmd);
+
     const reservedDates = new Set<string>();
-    const summary = (commandes ?? []).map((c) => {
-      const statut = c.statut ?? "brouillon";
+    for (const c of summary) {
       const reserving = COMMANDE_STATUTS_RESERVANT.includes(
-        statut as (typeof COMMANDE_STATUTS_RESERVANT)[number],
+        c.statut as (typeof COMMANDE_STATUTS_RESERVANT)[number],
       );
       if (reserving && c.date_debut && c.date_fin) {
-        for (const d of eachDateInclusive(
-          c.date_debut,
-          reservationHoldEnd(c.date_fin),
-        )) {
+        for (const d of eachDateInclusive(c.date_debut, c.date_fin)) {
           reservedDates.add(d);
         }
       }
-      const lines = lignesByCmd.get(c.id);
-      const costume_count = lines?.length
-        ? lines.reduce((s, l) => s + Math.max(0, l.quantite), 0)
-        : Number(c.quantite_costumes ?? 0);
-      return {
-        id: c.id,
-        client_nom: c.client_nom,
-        date_debut: c.date_debut,
-        date_fin: c.date_fin,
-        statut,
-        costume_count,
-      };
-    });
+    }
 
     return NextResponse.json(
       {
@@ -156,7 +145,7 @@ export async function GET(request: Request) {
         warnings: lignesReady
           ? []
           : [
-              "Table commande_lignes absente — compteurs basés sur quantite_costumes. Exécutez docs/sql/commande-lignes.sql.",
+              "Table commande_lignes absente — commandes multi-costumes regroupées par client/dates. Exécutez docs/sql/commande-lignes.sql.",
             ],
       },
       { headers: NO_STORE },

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
+import { resolveOrderMemberIds } from "@/lib/admin-order-resolve";
 import { isMissingColumnError } from "@/lib/costume-columns";
 import { prixFromRow } from "@/lib/costume-size";
 import {
@@ -59,22 +60,20 @@ export async function GET(request: Request, context: Ctx) {
 
   try {
     const supabase = createServiceClient();
-    const { data: commande, error } = await supabase
-      .from("commandes")
-      .select(
-        "id, client_nom, costume_id, quantite_costumes, date_debut, date_fin, statut",
-      )
-      .eq("id", id)
-      .maybeSingle();
-
-    if (error) {
-      const code = classifySupabaseError(error.message);
+    const resolved = await resolveOrderMemberIds(supabase, id);
+    if (resolved.error) {
+      const code = classifySupabaseError(resolved.error.message);
       return NextResponse.json(
         { ok: false, message: messageForFailCode(code) },
         { status: 502, headers: NO_STORE },
       );
     }
-    if (!commande) {
+
+    const memberIds = resolved.memberIds;
+    const primary =
+      resolved.rows.find((r) => r.id === id) ??
+      resolved.rows.find((r) => memberIds.includes(r.id));
+    if (!primary) {
       return NextResponse.json(
         { ok: false, message: "Commande introuvable." },
         { status: 404, headers: NO_STORE },
@@ -83,15 +82,20 @@ export async function GET(request: Request, context: Ctx) {
 
     const lignesRes = await supabase
       .from("commande_lignes")
-      .select("costume_id, quantite")
-      .eq("commande_id", id);
+      .select("commande_id, costume_id, quantite")
+      .in("commande_id", memberIds);
 
-    let rawLines: { costume_id: string; quantite: number }[] = [];
+    const qtyByCostume = new Map<string, number>();
+    let usedLignes = false;
+
     if (!lignesRes.error && (lignesRes.data?.length ?? 0) > 0) {
-      rawLines = (lignesRes.data ?? []).map((l) => ({
-        costume_id: l.costume_id,
-        quantite: Number(l.quantite ?? 0),
-      }));
+      usedLignes = true;
+      for (const l of lignesRes.data ?? []) {
+        qtyByCostume.set(
+          l.costume_id,
+          (qtyByCostume.get(l.costume_id) ?? 0) + Number(l.quantite ?? 0),
+        );
+      }
     } else if (
       lignesRes.error &&
       !isMissingColumnError(lignesRes.error.message) &&
@@ -103,16 +107,20 @@ export async function GET(request: Request, context: Ctx) {
         { ok: false, message: messageForFailCode(code) },
         { status: 502, headers: NO_STORE },
       );
-    } else if (commande.costume_id) {
-      rawLines = [
-        {
-          costume_id: commande.costume_id,
-          quantite: Number(commande.quantite_costumes ?? 1),
-        },
-      ];
     }
 
-    const costumeIds = [...new Set(rawLines.map((l) => l.costume_id))];
+    if (!usedLignes) {
+      for (const row of resolved.rows) {
+        if (!memberIds.includes(row.id) || !row.costume_id) continue;
+        qtyByCostume.set(
+          row.costume_id,
+          (qtyByCostume.get(row.costume_id) ?? 0) +
+            Math.max(0, Number(row.quantite_costumes ?? 0)),
+        );
+      }
+    }
+
+    const costumeIds = [...qtyByCostume.keys()];
     const { data: costumes } = costumeIds.length
       ? await supabase
           .from("costumes")
@@ -126,18 +134,19 @@ export async function GET(request: Request, context: Ctx) {
       {
         ok: true,
         commande: {
-          id: commande.id,
-          client_nom: commande.client_nom,
-          date_debut: commande.date_debut,
-          date_fin: commande.date_fin,
-          statut: commande.statut,
+          id: primary.id,
+          client_nom: primary.client_nom,
+          date_debut: primary.date_debut,
+          date_fin: primary.date_fin,
+          statut: primary.statut,
         },
-        lines: rawLines.map((l) => {
-          const c = byId.get(l.costume_id);
+        member_ids: memberIds,
+        lines: [...qtyByCostume.entries()].map(([costume_id, quantite]) => {
+          const c = byId.get(costume_id);
           return {
-            costume_id: l.costume_id,
+            costume_id,
             nom: c?.nom ?? "Costume",
-            quantite: l.quantite,
+            quantite,
             prix_location: prixFromRow(c?.prix_location),
           };
         }),
