@@ -45,3 +45,21 @@ export function formatRentalRange(dates: RentalDates): string {
   const b = new Date(`${dates.fin}T12:00:00`).toLocaleDateString("fr-CA", opts);
   return `${a} → ${b}`;
 }
+
+/** Days costumes stay unavailable after rental end (wash / dry / reassemble). */
+export const POST_RENTAL_HOLD_DAYS = 5;
+
+/** Add calendar days to an ISO date (YYYY-MM-DD), returning ISO. */
+export function addDaysIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Inclusive hold end = rental fin + POST_RENTAL_HOLD_DAYS. */
+export function reservationHoldEnd(
+  dateFin: string,
+  holdDays: number = POST_RENTAL_HOLD_DAYS,
+): string {
+  return addDaysIso(dateFin, holdDays);
+}

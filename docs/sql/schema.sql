@@ -119,6 +119,9 @@ drop policy if exists "costume_pieces_delete_authenticated" on public.costume_pi
 create table if not exists public.commandes (
   id uuid primary key default gen_random_uuid(),
   client_nom text,
+  client_adresse text,
+  client_email text,
+  client_telephone text,
   costume_id uuid references public.costumes (id) on delete set null,
   quantite_costumes integer not null default 1,
   date_debut date,
@@ -127,6 +130,15 @@ create table if not exists public.commandes (
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
+
+alter table public.commandes
+  add column if not exists client_adresse text;
+
+alter table public.commandes
+  add column if not exists client_email text;
+
+alter table public.commandes
+  add column if not exists client_telephone text;
 
 alter table public.commandes enable row level security;
 

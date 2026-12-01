@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Field, PageShell, TextInput } from "@/components/ui";
+import { DatePickerField } from "@/components/DatePickerField";
+import { Button, Field, PageShell } from "@/components/ui";
 import type { RentalDates } from "@/lib/rental-dates";
 
 type Props = {
@@ -57,23 +58,27 @@ export function CommandeDateLock({ onLocked }: Props) {
         </h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Une seule fois pour cette session — vous pourrez la modifier plus tard
-          via la bannière.
+          via la bannière. Cliquez une date pour ouvrir le calendrier.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Début">
-            <TextInput
-              type="date"
+            <DatePickerField
               required
               value={debut}
-              onChange={(e) => setDebut(e.target.value)}
+              onChange={(v) => {
+                setDebut(v);
+                if (fin < v) setFin(v);
+              }}
+              aria-label="Date de début"
             />
           </Field>
           <Field label="Fin">
-            <TextInput
-              type="date"
+            <DatePickerField
               required
+              min={debut}
               value={fin}
-              onChange={(e) => setFin(e.target.value)}
+              onChange={setFin}
+              aria-label="Date de fin"
             />
           </Field>
         </div>

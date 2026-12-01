@@ -6,7 +6,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { CommandeDateLock } from "@/components/CommandeDateLock";
 import { CommandeDatesBanner } from "@/components/CommandeDatesBanner";
 import { SafeImage } from "@/components/SafeImage";
-import { Button, Field, PageShell, TextInput } from "@/components/ui";
+import { Button, Field, PageShell, TextInput, TextArea } from "@/components/ui";
 import {
   clearPanier,
   readPanier,
@@ -24,6 +24,9 @@ type AvailMap = Record<string, { disponible: number; prix: number }>;
 
 const CONFIRM_MESSAGE =
   "Votre commande a été envoyée et sera révisée par notre équipe rapidement. Nous vous revenons avec une réponce dans les prochains 5 jours ouvrables! Merci pour votre commande!";
+
+const qtyBtnClass = "h-10 w-10 shrink-0 p-0";
+const qtyIconClass = "h-5 w-5";
 
 function readDatesFromCookie(): RentalDates | null {
   if (typeof document === "undefined") return null;
@@ -46,6 +49,9 @@ export function CommandePanierClient({
   const [panier, setPanier] = useState<PanierState | null>(null);
   const [avail, setAvail] = useState<AvailMap>({});
   const [clientNom, setClientNom] = useState("");
+  const [clientAdresse, setClientAdresse] = useState("");
+  const [clientEmail, setClientEmail] = useState("");
+  const [clientTelephone, setClientTelephone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -129,6 +135,9 @@ export function CommandePanierClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           client_nom: clientNom,
+          client_adresse: clientAdresse,
+          client_email: clientEmail,
+          client_telephone: clientTelephone,
           debut: dates.debut,
           fin: dates.fin,
           lines: aligned.map((l) => ({
@@ -185,7 +194,7 @@ export function CommandePanierClient({
           </Link>
         </p>
       ) : aligned.length ? (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="overflow-x-auto border border-zinc-200 dark:border-zinc-800">
             <table className="w-full min-w-[32rem] text-left text-sm">
               <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
@@ -235,7 +244,7 @@ export function CommandePanierClient({
                           <Button
                             type="button"
                             variant="secondary"
-                            className="h-8 w-8 p-0"
+                            className={qtyBtnClass}
                             onClick={() => {
                               setPanierLineQty(
                                 line.costumeId,
@@ -246,15 +255,15 @@ export function CommandePanierClient({
                             }}
                             aria-label="Diminuer"
                           >
-                            <Minus className="h-3.5 w-3.5" />
+                            <Minus className={qtyIconClass} strokeWidth={2.5} />
                           </Button>
-                          <span className="min-w-6 text-center font-semibold">
+                          <span className="min-w-8 text-center text-base font-semibold">
                             {line.quantite}
                           </span>
                           <Button
                             type="button"
                             variant="secondary"
-                            className="h-8 w-8 p-0"
+                            className={qtyBtnClass}
                             disabled={line.quantite >= max}
                             onClick={() => {
                               setPanierLineQty(
@@ -266,7 +275,7 @@ export function CommandePanierClient({
                             }}
                             aria-label="Augmenter"
                           >
-                            <Plus className="h-3.5 w-3.5" />
+                            <Plus className={qtyIconClass} strokeWidth={2.5} />
                           </Button>
                         </div>
                       </td>
@@ -277,14 +286,14 @@ export function CommandePanierClient({
                         <Button
                           type="button"
                           variant="secondary"
-                          className="h-8 w-8 p-0 text-red-600"
+                          className={`${qtyBtnClass} text-red-600`}
                           onClick={() => {
                             setPanierLineQty(line.costumeId, 0, max);
                             refresh();
                           }}
                           aria-label="Retirer"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className={qtyIconClass} strokeWidth={2.25} />
                         </Button>
                       </td>
                     </tr>
@@ -317,14 +326,50 @@ export function CommandePanierClient({
                 </dd>
               </div>
             </dl>
-            <Field label="Nom du client">
-              <TextInput
-                required
-                value={clientNom}
-                onChange={(e) => setClientNom(e.target.value)}
-                placeholder="Nom ou organisme"
-              />
-            </Field>
+            <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                Coordonnées
+              </h3>
+              <Field label="Nom *">
+                <TextInput
+                  required
+                  value={clientNom}
+                  onChange={(e) => setClientNom(e.target.value)}
+                  placeholder="Nom ou organisme"
+                  autoComplete="name"
+                />
+              </Field>
+              <Field label="Adresse *">
+                <TextArea
+                  required
+                  value={clientAdresse}
+                  onChange={(e) => setClientAdresse(e.target.value)}
+                  placeholder="Adresse de livraison / facturation"
+                  autoComplete="street-address"
+                  className="min-h-20"
+                />
+              </Field>
+              <Field label="Courriel *">
+                <TextInput
+                  required
+                  type="email"
+                  value={clientEmail}
+                  onChange={(e) => setClientEmail(e.target.value)}
+                  placeholder="vous@exemple.com"
+                  autoComplete="email"
+                />
+              </Field>
+              <Field label="Téléphone *">
+                <TextInput
+                  required
+                  type="tel"
+                  value={clientTelephone}
+                  onChange={(e) => setClientTelephone(e.target.value)}
+                  placeholder="514-555-0100"
+                  autoComplete="tel"
+                />
+              </Field>
+            </div>
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
             <Button type="submit" className="w-full" disabled={busy}>
               {busy ? "Envoi…" : "Confirmer"}

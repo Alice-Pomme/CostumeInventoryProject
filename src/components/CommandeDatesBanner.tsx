@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { CalendarRange } from "lucide-react";
-import { Button, Field, TextInput } from "@/components/ui";
+import { DatePickerField } from "@/components/DatePickerField";
+import { Button, Field } from "@/components/ui";
 import {
   formatRentalRange,
   type RentalDates,
@@ -97,22 +98,27 @@ export function CommandeDatesBanner({ dates, onChanged }: Props) {
             </h2>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               Changer les dates vide le panier et recalcule les disponibilités.
+              Cliquez une date pour ouvrir le calendrier.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Début">
-                <TextInput
-                  type="date"
+                <DatePickerField
                   required
                   value={debut}
-                  onChange={(e) => setDebut(e.target.value)}
+                  onChange={(v) => {
+                    setDebut(v);
+                    if (fin < v) setFin(v);
+                  }}
+                  aria-label="Date de début"
                 />
               </Field>
               <Field label="Fin">
-                <TextInput
-                  type="date"
+                <DatePickerField
                   required
+                  min={debut}
                   value={fin}
-                  onChange={(e) => setFin(e.target.value)}
+                  onChange={setFin}
+                  aria-label="Date de fin"
                 />
               </Field>
             </div>

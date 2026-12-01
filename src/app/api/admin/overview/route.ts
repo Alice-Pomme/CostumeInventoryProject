@@ -7,6 +7,7 @@ import {
 } from "@/lib/supabase/classify-error";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { reservationHoldEnd } from "@/lib/rental-dates";
 import { COMMANDE_STATUTS_RESERVANT } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +39,10 @@ export async function GET(request: Request) {
     const { SAMPLE_COMMANDES } = await import("@/lib/commande-sample");
     const reservedDates = new Set<string>();
     for (const cmd of SAMPLE_COMMANDES) {
-      for (const d of eachDateInclusive(cmd.date_debut, cmd.date_fin)) {
+      for (const d of eachDateInclusive(
+        cmd.date_debut,
+        reservationHoldEnd(cmd.date_fin),
+      )) {
         reservedDates.add(d);
       }
     }
@@ -123,7 +127,10 @@ export async function GET(request: Request) {
         statut as (typeof COMMANDE_STATUTS_RESERVANT)[number],
       );
       if (reserving && c.date_debut && c.date_fin) {
-        for (const d of eachDateInclusive(c.date_debut, c.date_fin)) {
+        for (const d of eachDateInclusive(
+          c.date_debut,
+          reservationHoldEnd(c.date_fin),
+        )) {
           reservedDates.add(d);
         }
       }

@@ -177,6 +177,9 @@ export interface Database {
         Row: {
           id: string;
           client_nom: string | null;
+          client_adresse: string | null;
+          client_email: string | null;
+          client_telephone: string | null;
           costume_id: string | null;
           quantite_costumes: number | null;
           date_debut: string | null;
@@ -188,6 +191,9 @@ export interface Database {
         Insert: {
           id?: string;
           client_nom?: string | null;
+          client_adresse?: string | null;
+          client_email?: string | null;
+          client_telephone?: string | null;
           costume_id?: string | null;
           quantite_costumes?: number | null;
           date_debut?: string | null;
@@ -199,6 +205,9 @@ export interface Database {
         Update: {
           id?: string;
           client_nom?: string | null;
+          client_adresse?: string | null;
+          client_email?: string | null;
+          client_telephone?: string | null;
           costume_id?: string | null;
           quantite_costumes?: number | null;
           date_debut?: string | null;

@@ -235,7 +235,8 @@ export function AdminCommandesClient() {
         </div>
         <p className="mt-2 text-xs text-zinc-500">
           Les jours en rouge ont au moins une commande réservante (brouillon,
-          confirmée ou en cours).
+          confirmée ou en cours), plus 5 jours de remise en état après la fin
+          de location.
         </p>
       </section>
 
