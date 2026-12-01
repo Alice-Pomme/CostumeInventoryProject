@@ -208,6 +208,45 @@ export interface Database {
           },
         ];
       };
+      commande_lignes: {
+        Row: {
+          id: string;
+          commande_id: string;
+          costume_id: string;
+          quantite: number;
+          created_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          commande_id: string;
+          costume_id: string;
+          quantite?: number;
+          created_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          commande_id?: string;
+          costume_id?: string;
+          quantite?: number;
+          created_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "commande_lignes_commande_id_fkey";
+            columns: ["commande_id"];
+            isOneToOne: false;
+            referencedRelation: "commandes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "commande_lignes_costume_id_fkey";
+            columns: ["costume_id"];
+            isOneToOne: false;
+            referencedRelation: "costumes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

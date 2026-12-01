@@ -4,6 +4,7 @@ import { Shirt } from "lucide-react";
 const links = [
   { href: "/pieces", label: "Pièces" },
   { href: "/costumes", label: "Costumes" },
+  { href: "/commande", label: "Commander" },
   { href: "/commandes", label: "Commandes" },
 ];
 
