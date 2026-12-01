@@ -7,6 +7,29 @@ import {
 } from "@/lib/admin-orders";
 import { isMissingColumnError } from "@/lib/costume-columns";
 
+const SELECT_WITH_CONTACT =
+  "id, client_nom, client_adresse, client_email, client_telephone, costume_id, quantite_costumes, date_debut, date_fin, statut";
+
+const SELECT_BASE =
+  "id, client_nom, costume_id, quantite_costumes, date_debut, date_fin, statut";
+
+async function loadCommandeRows(
+  supabase: SupabaseClient,
+): Promise<{ rows: AdminOrderRaw[]; error: { message: string } | null }> {
+  const full = await supabase.from("commandes").select(SELECT_WITH_CONTACT);
+  if (!full.error) {
+    return { rows: (full.data ?? []) as AdminOrderRaw[], error: null };
+  }
+  if (!isMissingColumnError(full.error.message)) {
+    return { rows: [], error: full.error };
+  }
+  const base = await supabase.from("commandes").select(SELECT_BASE);
+  if (base.error) {
+    return { rows: [], error: base.error };
+  }
+  return { rows: (base.data ?? []) as AdminOrderRaw[], error: null };
+}
+
 /**
  * Resolve all commande row ids for a logical order (lignes or legacy siblings).
  */
@@ -18,17 +41,12 @@ export async function resolveOrderMemberIds(
   rows: AdminOrderRaw[];
   error: { message: string } | null;
 }> {
-  const { data: all, error } = await supabase
-    .from("commandes")
-    .select(
-      "id, client_nom, costume_id, quantite_costumes, date_debut, date_fin, statut",
-    );
-
-  if (error) {
-    return { memberIds: [id], rows: [], error };
+  const loaded = await loadCommandeRows(supabase);
+  if (loaded.error) {
+    return { memberIds: [id], rows: [], error: loaded.error };
   }
 
-  const rows = (all ?? []) as AdminOrderRaw[];
+  const rows = loaded.rows;
   if (!rows.some((r) => r.id === id)) {
     return { memberIds: [id], rows: [], error: null };
   }
@@ -44,10 +62,7 @@ export async function resolveOrderMemberIds(
       .from("commande_lignes")
       .select("commande_id, costume_id, quantite")
       .in("commande_id", ids);
-    if (
-      !lignesRes.error &&
-      lignesRes.data
-    ) {
+    if (!lignesRes.error && lignesRes.data) {
       for (const row of lignesRes.data) {
         const list = lignesByCmd.get(row.commande_id) ?? [];
         list.push({

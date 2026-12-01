@@ -12,8 +12,8 @@ export function PageShell({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 print:max-w-none print:px-0 print:py-0">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 print:hidden">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
             {title}

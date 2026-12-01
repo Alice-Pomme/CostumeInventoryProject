@@ -35,9 +35,24 @@ body {
     display: none !important;
   }
 
+  .print\:block {
+    display: block !important;
+  }
+
   .fiche-habillage {
     border: none !important;
     box-shadow: none !important;
     padding: 0 !important;
+  }
+
+  #admin-order-print {
+    display: block !important;
+  }
+
+  #admin-order-print img {
+    max-width: 64px !important;
+    max-height: 64px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

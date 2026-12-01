@@ -107,6 +107,9 @@ export const SAMPLE_COMMANDES = [
   {
     id: "sample-cmd-1",
     client_nom: "École du Plateau",
+    client_adresse: "123 rue du Plateau, Montréal (QC) H2H 1A1",
+    client_email: "location@ecoleduplateau.example",
+    client_telephone: "514-555-0142",
     date_debut: "2026-12-10",
     date_fin: "2026-12-12",
     statut: "confirmee",
@@ -129,6 +132,9 @@ export const SAMPLE_COMMANDES = [
   {
     id: "sample-cmd-2",
     client_nom: "Festival d’hiver",
+    client_adresse: "455 Place des Festivals, Montréal (QC)",
+    client_email: "logistique@festivaldhiver.example",
+    client_telephone: "514-555-0199",
     date_debut: "2026-12-20",
     date_fin: "2026-12-22",
     statut: "brouillon",

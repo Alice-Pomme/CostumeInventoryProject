@@ -60,6 +60,9 @@ export async function GET(request: Request, context: Ctx) {
         commande: {
           id: cmd.id,
           client_nom: cmd.client_nom,
+          client_adresse: cmd.client_adresse ?? null,
+          client_email: cmd.client_email ?? null,
+          client_telephone: cmd.client_telephone ?? null,
           date_debut: cmd.date_debut,
           date_fin: cmd.date_fin,
           statut: cmd.statut,
@@ -213,6 +216,9 @@ export async function GET(request: Request, context: Ctx) {
         commande: {
           id: primary.id,
           client_nom: primary.client_nom,
+          client_adresse: primary.client_adresse ?? null,
+          client_email: primary.client_email ?? null,
+          client_telephone: primary.client_telephone ?? null,
           date_debut: primary.date_debut,
           date_fin: primary.date_fin,
           statut: primary.statut,
