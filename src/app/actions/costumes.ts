@@ -39,6 +39,7 @@ export async function createCostume(formData: FormData) {
     .insert({
       nom,
       theme: emptyToNull(formData.get("theme")),
+      categorie: emptyToNull(formData.get("categorie")),
       description: emptyToNull(formData.get("description")),
       nombre,
       tranche_age: tranches_age[0] ?? null,
@@ -67,6 +68,7 @@ export async function updateCostume(costumeId: string, formData: FormData) {
     .update({
       nom,
       theme: emptyToNull(formData.get("theme")),
+      categorie: emptyToNull(formData.get("categorie")),
       description: emptyToNull(formData.get("description")),
       nombre,
       tranche_age: tranches_age[0] ?? null,

@@ -5,6 +5,7 @@ export const SAMPLE_COSTUMES = [
     id: "sample-soldat",
     nom: "Costume Soldat à paillettes",
     theme: "Parade",
+    categorie: "Parade et spectacles",
     photo_url: null as string | null,
     photo_urls: [] as string[],
     description:
@@ -21,6 +22,7 @@ export const SAMPLE_COSTUMES = [
     id: "sample-fee",
     nom: "Costume Fée papillon",
     theme: "Féerie",
+    categorie: "Princesses, Fées et Royauté",
     photo_url: null as string | null,
     photo_urls: [] as string[],
     description: "Ailes et robe légères pour les scènes de forêt enchantée.",
@@ -36,6 +38,7 @@ export const SAMPLE_COSTUMES = [
     id: "sample-prince",
     nom: "Costume Prince du Pôle Nord",
     theme: "Hiver",
+    categorie: "Princesses, Fées et Royauté",
     photo_url: null as string | null,
     photo_urls: [] as string[],
     description: "Manteau royal et accessoires pour tableaux hivernaux.",

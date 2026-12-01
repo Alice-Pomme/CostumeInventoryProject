@@ -37,6 +37,7 @@ create table if not exists public.costumes (
   id uuid primary key default gen_random_uuid(),
   nom text not null,
   theme text,
+  categorie text,
   photo_url text,
   photo_urls text[] not null default '{}',
   description text,
@@ -72,6 +73,9 @@ alter table public.costumes
 
 alter table public.costumes
   add column if not exists prix_location numeric(10, 2) not null default 225;
+
+alter table public.costumes
+  add column if not exists categorie text;
 
 alter table public.costumes enable row level security;
 

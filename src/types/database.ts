@@ -82,6 +82,7 @@ export interface Database {
           id: string;
           nom: string;
           theme: string | null;
+          categorie: string | null;
           photo_url: string | null;
           photo_urls: string[] | null;
           description: string | null;
@@ -97,6 +98,7 @@ export interface Database {
           id?: string;
           nom: string;
           theme?: string | null;
+          categorie?: string | null;
           photo_url?: string | null;
           photo_urls?: string[] | null;
           description?: string | null;
@@ -112,6 +114,7 @@ export interface Database {
           id?: string;
           nom?: string;
           theme?: string | null;
+          categorie?: string | null;
           photo_url?: string | null;
           photo_urls?: string[] | null;
           description?: string | null;

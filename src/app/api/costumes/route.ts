@@ -33,6 +33,7 @@ type CostumeDto = {
   id: string;
   nom: string;
   theme: string | null;
+  categorie: string | null;
   photo_url: string | null;
   photo_urls: string[];
   description: string | null;
@@ -81,6 +82,12 @@ function toCostume(row: Record<string, unknown>): CostumeDto | null {
         : row.theme == null
           ? null
           : String(row.theme),
+    categorie:
+      typeof row.categorie === "string"
+        ? row.categorie
+        : row.categorie == null
+          ? null
+          : String(row.categorie),
     photo_url: coverFromPhotos(urls, coverRaw),
     photo_urls: urls,
     description:
@@ -136,6 +143,7 @@ export async function GET(request: Request) {
       photoUrlsReady,
       prixReady,
       multiAgeReady,
+      categorieReady,
     } = await listCostumesRows(supabase);
 
     if (error) {
@@ -169,6 +177,11 @@ export async function GET(request: Request) {
     if (!prixReady || !multiAgeReady) {
       warnings.push(
         "Colonnes prix / tranches d’âge multiples absentes — exécutez docs/sql/costume-prix-ages.sql.",
+      );
+    }
+    if (!categorieReady) {
+      warnings.push(
+        "Colonne categorie absente — regroupement limité. Exécutez docs/sql/costume-categorie.sql.",
       );
     }
 
@@ -231,6 +244,7 @@ export async function POST(request: Request) {
       await insertCostumeRow(supabase, {
         nom,
         theme: emptyToNull(formData.get("theme")),
+        categorie: emptyToNull(formData.get("categorie")),
         description: emptyToNull(formData.get("description")),
         nombre,
         tranche_age,
@@ -257,6 +271,7 @@ export async function POST(request: Request) {
         const photoUpdate = await updateCostumeRow(supabase, costumeId, {
           nom,
           theme: emptyToNull(formData.get("theme")),
+          categorie: emptyToNull(formData.get("categorie")),
           description: emptyToNull(formData.get("description")),
           nombre,
           tranche_age,

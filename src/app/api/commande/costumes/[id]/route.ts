@@ -7,7 +7,9 @@ import {
 import {
   COSTUME_SELECT_BASE,
   COSTUME_SELECT_FULL,
+  COSTUME_SELECT_FULL_NO_CAT,
   COSTUME_SELECT_PRIX,
+  COSTUME_SELECT_PRIX_NO_CAT,
   COSTUME_SELECT_SIZES,
   isMissingColumnError,
 } from "@/lib/costume-columns";
@@ -37,7 +39,9 @@ async function loadCostume(
 ) {
   for (const select of [
     COSTUME_SELECT_FULL,
+    COSTUME_SELECT_FULL_NO_CAT,
     COSTUME_SELECT_PRIX,
+    COSTUME_SELECT_PRIX_NO_CAT,
     COSTUME_SELECT_SIZES,
     COSTUME_SELECT_BASE,
   ]) {
@@ -156,6 +160,12 @@ export async function GET(request: Request, context: Ctx) {
               : row.theme == null
                 ? null
                 : String(row.theme),
+          categorie:
+            typeof row.categorie === "string"
+              ? row.categorie
+              : row.categorie == null
+                ? null
+                : String(row.categorie),
           description:
             typeof row.description === "string"
               ? row.description

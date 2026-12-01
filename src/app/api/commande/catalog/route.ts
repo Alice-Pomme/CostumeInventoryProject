@@ -97,6 +97,12 @@ export async function GET(request: Request) {
               : row.theme == null
                 ? null
                 : String(row.theme),
+          categorie:
+            typeof row.categorie === "string"
+              ? row.categorie
+              : row.categorie == null
+                ? null
+                : String(row.categorie),
           photo_url: coverFromPhotos(urls, coverRaw),
           description:
             typeof row.description === "string"

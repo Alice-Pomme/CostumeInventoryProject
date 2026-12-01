@@ -21,6 +21,7 @@ type Costume = {
   id: string;
   nom: string;
   theme: string | null;
+  categorie?: string | null;
   description: string | null;
   photo_url: string | null;
   photo_urls?: string[] | null;
@@ -219,6 +220,13 @@ export function CostumeEditClient({ costumeId }: { costumeId: string }) {
         <Field label="Nom *">
           <TextInput name="nom" required defaultValue={costume.nom} />
         </Field>
+        <Field label="Catégorie">
+          <TextInput
+            name="categorie"
+            defaultValue={costume.categorie ?? ""}
+            placeholder="Ex. Princesses, Fées et Royauté"
+          />
+        </Field>
         <Field label="Thème">
           <TextInput name="theme" defaultValue={costume.theme ?? ""} />
         </Field>
@@ -267,49 +275,50 @@ export function CostumeEditClient({ costumeId }: { costumeId: string }) {
         <h2 className="mb-3 text-lg font-semibold text-zinc-900 dark:text-zinc-50">
           Ajouter une pièce
         </h2>
-        {availablePieces.length === 0 ? (
-          <p className="text-sm text-zinc-500">
-            Toutes les pièces sont déjà liées, ou aucune pièce n’existe.{" "}
-            <Link href="/pieces" className="underline">
-              Créer une pièce
-            </Link>
-          </p>
-        ) : (
-          <form
-            key={addFormKey}
-            action={onAddPiece}
-            className="grid max-w-2xl gap-4"
-          >
-            <PieceSearchPicker
-              pieces={availablePieces}
-              mode="single"
-              value={selectedPieceId}
-              onChange={setSelectedPieceId}
-            />
-            <div className="flex flex-wrap items-end gap-3">
-              <Field label="Quantité par costume">
+        <form
+          key={addFormKey}
+          action={onAddPiece}
+          className="grid max-w-2xl gap-4"
+        >
+          <PieceSearchPicker
+            pieces={availablePieces}
+            mode="single"
+            value={selectedPieceId}
+            onChange={setSelectedPieceId}
+            onPieceCreated={(piece) => {
+              setAllPieces((prev) => {
+                if (prev.some((p) => p.id === piece.id)) return prev;
+                return [...prev, piece].sort((a, b) =>
+                  a.nom.localeCompare(b.nom, "fr"),
+                );
+              });
+              setSelectedPieceId(piece.id);
+            }}
+            emptyLabel="Aucune pièce disponible — tapez un nom et Entrée pour en créer une."
+          />
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Quantité par costume">
+              <TextInput
+                name="quantite_par_costume"
+                type="number"
+                min={1}
+                defaultValue={1}
+                className="w-28"
+              />
+            </Field>
+            <div className="min-w-[12rem] flex-1">
+              <Field label="Note d’habillage (optionnel)">
                 <TextInput
-                  name="quantite_par_costume"
-                  type="number"
-                  min={1}
-                  defaultValue={1}
-                  className="w-28"
+                  name="notes"
+                  placeholder="Ex. enfiler avant la jupe"
                 />
               </Field>
-              <div className="min-w-[12rem] flex-1">
-                <Field label="Note d’habillage (optionnel)">
-                  <TextInput
-                    name="notes"
-                    placeholder="Ex. enfiler avant la jupe"
-                  />
-                </Field>
-              </div>
-              <Button type="submit" disabled={pending || !selectedPieceId}>
-                Lier la pièce
-              </Button>
             </div>
-          </form>
-        )}
+            <Button type="submit" disabled={pending || !selectedPieceId}>
+              Lier la pièce
+            </Button>
+          </div>
+        </form>
       </section>
 
       <div className="mt-10 flex flex-wrap items-center gap-3 border-t border-zinc-200 pt-6 dark:border-zinc-800">

@@ -15,11 +15,16 @@ import { PieceSearchPicker } from "@/components/PieceSearchPicker";
 import { SafeImage } from "@/components/SafeImage";
 import { Button, Field, PageShell, TextArea, TextInput } from "@/components/ui";
 import { costumePhotoUrls } from "@/lib/costume-photo-urls";
+import {
+  groupCostumesByCategory,
+  matchesCostumeSearch,
+} from "@/lib/costume-groups";
 
 type CostumeRow = {
   id: string;
   nom: string;
   theme: string | null;
+  categorie?: string | null;
   photo_url: string | null;
   photo_urls?: string[];
   description: string | null;
@@ -48,6 +53,7 @@ export function CostumesClient() {
   const [pending, startTransition] = useTransition();
   const [formKey, setFormKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
+  const [search, setSearch] = useState("");
 
   const refresh = useCallback(async () => {
     const [cRes, pRes] = await Promise.all([
@@ -167,6 +173,8 @@ export function CostumesClient() {
   }
 
   const alert = loadError || saveError;
+  const filtered = costumes.filter((c) => matchesCostumeSearch(c, search));
+  const grouped = groupCostumesByCategory(filtered);
 
   return (
     <PageShell
@@ -196,6 +204,19 @@ export function CostumesClient() {
         </p>
       ) : null}
 
+      <div className="mb-6">
+        <label className="sr-only" htmlFor="costumes-search">
+          Rechercher des costumes
+        </label>
+        <TextInput
+          id="costumes-search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Rechercher un costume…"
+          autoComplete="off"
+        />
+      </div>
+
       {loading ? (
         <p className="text-sm text-zinc-500">Chargement…</p>
       ) : costumes.length === 0 ? (
@@ -210,9 +231,19 @@ export function CostumesClient() {
           </button>{" "}
           pour en créer un.
         </p>
+      ) : filtered.length === 0 ? (
+        <p className="text-sm text-zinc-500">
+          Aucun costume ne correspond à « {search.trim()} ».
+        </p>
       ) : (
-        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-          {costumes.map((costume) => (
+        <div className="space-y-8">
+          {grouped.map((group) => (
+            <section key={group.category}>
+              <h2 className="mb-3 border-b border-zinc-200 pb-2 text-lg font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-50">
+                {group.category}
+              </h2>
+              <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                {group.items.map((costume) => (
             <li
               key={costume.id}
               className="flex flex-wrap items-center gap-4 py-4"
@@ -288,8 +319,11 @@ export function CostumesClient() {
                 </Button>
               </div>
             </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
 
       {createOpen ? (
@@ -346,6 +380,12 @@ export function CostumesClient() {
                   autoFocus
                 />
               </Field>
+              <Field label="Catégorie">
+                <TextInput
+                  name="categorie"
+                  placeholder="Ex. Princesses, Fées et Royauté"
+                />
+              </Field>
               <Field label="Thème">
                 <TextInput name="theme" placeholder="Ex. Conte de fées" />
               </Field>
@@ -373,17 +413,18 @@ export function CostumesClient() {
                 <h3 className="mb-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   Pièces à inclure
                 </h3>
-                {pieces.length === 0 ? (
-                  <p className="text-sm text-zinc-500">
-                    Aucune pièce disponible.{" "}
-                    <Link href="/pieces" className="underline">
-                      Créer des pièces
-                    </Link>{" "}
-                    d’abord, ou ajoutez-les après la création.
-                  </p>
-                ) : (
-                  <PieceSearchPicker pieces={pieces} mode="multi" />
-                )}
+                <PieceSearchPicker
+                  pieces={pieces}
+                  mode="multi"
+                  onPieceCreated={(piece) => {
+                    setPieces((prev) => {
+                      if (prev.some((p) => p.id === piece.id)) return prev;
+                      return [...prev, piece].sort((a, b) =>
+                        a.nom.localeCompare(b.nom, "fr"),
+                      );
+                    });
+                  }}
+                />
               </div>
               <div className="flex flex-wrap gap-3 sm:col-span-2">
                 <Button type="submit" disabled={pending}>

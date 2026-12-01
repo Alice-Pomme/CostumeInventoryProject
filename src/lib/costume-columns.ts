@@ -3,9 +3,15 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const COSTUME_SELECT_FULL =
+  "id, nom, theme, categorie, photo_url, photo_urls, description, nombre, tranche_age, tranches_age, tailles, prix_location";
+
+export const COSTUME_SELECT_FULL_NO_CAT =
   "id, nom, theme, photo_url, photo_urls, description, nombre, tranche_age, tranches_age, tailles, prix_location";
 
 export const COSTUME_SELECT_PRIX =
+  "id, nom, theme, categorie, photo_url, description, nombre, tranche_age, tranches_age, tailles, prix_location";
+
+export const COSTUME_SELECT_PRIX_NO_CAT =
   "id, nom, theme, photo_url, description, nombre, tranche_age, tranches_age, tailles, prix_location";
 
 export const COSTUME_SELECT_SIZES =
@@ -28,13 +34,15 @@ export function isMissingColumnError(
     lower.includes("tranches_age") ||
     lower.includes("tailles") ||
     lower.includes("photo_urls") ||
-    lower.includes("prix_location")
+    lower.includes("prix_location") ||
+    lower.includes("categorie")
   );
 }
 
 export type CostumeWrite = {
   nom: string;
   theme: string | null;
+  categorie?: string | null;
   description: string | null;
   nombre: number;
   tranche_age: string | null;
@@ -52,6 +60,7 @@ type ListResult = {
   photoUrlsReady: boolean;
   prixReady: boolean;
   multiAgeReady: boolean;
+  categorieReady: boolean;
 };
 
 type WriteOpts = {
@@ -59,6 +68,7 @@ type WriteOpts = {
   photoUrls: boolean;
   prix: boolean;
   multiAge: boolean;
+  categorie: boolean;
 };
 
 /**
@@ -73,6 +83,7 @@ export async function listCostumesRows(
     photoUrlsReady: boolean;
     prixReady: boolean;
     multiAgeReady: boolean;
+    categorieReady: boolean;
   }> = [
     {
       select: COSTUME_SELECT_FULL,
@@ -80,6 +91,15 @@ export async function listCostumesRows(
       photoUrlsReady: true,
       prixReady: true,
       multiAgeReady: true,
+      categorieReady: true,
+    },
+    {
+      select: COSTUME_SELECT_FULL_NO_CAT,
+      sizeColumnsReady: true,
+      photoUrlsReady: true,
+      prixReady: true,
+      multiAgeReady: true,
+      categorieReady: false,
     },
     {
       select: COSTUME_SELECT_PRIX,
@@ -87,6 +107,15 @@ export async function listCostumesRows(
       photoUrlsReady: false,
       prixReady: true,
       multiAgeReady: true,
+      categorieReady: true,
+    },
+    {
+      select: COSTUME_SELECT_PRIX_NO_CAT,
+      sizeColumnsReady: true,
+      photoUrlsReady: false,
+      prixReady: true,
+      multiAgeReady: true,
+      categorieReady: false,
     },
     {
       select: COSTUME_SELECT_SIZES,
@@ -94,6 +123,7 @@ export async function listCostumesRows(
       photoUrlsReady: false,
       prixReady: false,
       multiAgeReady: false,
+      categorieReady: false,
     },
     {
       select: COSTUME_SELECT_BASE,
@@ -101,6 +131,7 @@ export async function listCostumesRows(
       photoUrlsReady: false,
       prixReady: false,
       multiAgeReady: false,
+      categorieReady: false,
     },
   ];
 
@@ -118,6 +149,7 @@ export async function listCostumesRows(
         photoUrlsReady: attempt.photoUrlsReady,
         prixReady: attempt.prixReady,
         multiAgeReady: attempt.multiAgeReady,
+        categorieReady: attempt.categorieReady,
       };
     }
     lastError = res.error;
@@ -129,6 +161,7 @@ export async function listCostumesRows(
         photoUrlsReady: false,
         prixReady: false,
         multiAgeReady: false,
+        categorieReady: false,
       };
     }
   }
@@ -140,6 +173,7 @@ export async function listCostumesRows(
     photoUrlsReady: false,
     prixReady: false,
     multiAgeReady: false,
+    categorieReady: false,
   };
 }
 
@@ -154,6 +188,9 @@ function stripOptionalColumns(
     nombre: row.nombre,
   };
   if (row.photo_url !== undefined) out.photo_url = row.photo_url;
+  if (opts.categorie && row.categorie !== undefined) {
+    out.categorie = row.categorie;
+  }
   if (opts.sizes) {
     out.tranche_age = row.tranche_age;
     out.tailles = row.tailles;
@@ -176,20 +213,39 @@ const WRITE_ATTEMPTS: Array<WriteOpts & { select: string }> = [
     photoUrls: true,
     prix: true,
     multiAge: true,
+    categorie: true,
     select: COSTUME_SELECT_FULL,
+  },
+  {
+    sizes: true,
+    photoUrls: true,
+    prix: true,
+    multiAge: true,
+    categorie: false,
+    select: COSTUME_SELECT_FULL_NO_CAT,
   },
   {
     sizes: true,
     photoUrls: false,
     prix: true,
     multiAge: true,
+    categorie: true,
     select: COSTUME_SELECT_PRIX,
+  },
+  {
+    sizes: true,
+    photoUrls: false,
+    prix: true,
+    multiAge: true,
+    categorie: false,
+    select: COSTUME_SELECT_PRIX_NO_CAT,
   },
   {
     sizes: true,
     photoUrls: false,
     prix: false,
     multiAge: false,
+    categorie: false,
     select: COSTUME_SELECT_SIZES,
   },
   {
@@ -197,9 +253,25 @@ const WRITE_ATTEMPTS: Array<WriteOpts & { select: string }> = [
     photoUrls: false,
     prix: false,
     multiAge: false,
+    categorie: false,
     select: COSTUME_SELECT_BASE,
   },
 ];
+
+function writeMeta(attempt: WriteOpts, row: CostumeWrite) {
+  return {
+    sizeColumnsReady: attempt.sizes,
+    photoUrlsReady: attempt.photoUrls,
+    prixReady: attempt.prix,
+    multiAgeReady: attempt.multiAge,
+    categorieReady: attempt.categorie,
+    sizeFieldsSkipped: !attempt.sizes,
+    photoUrlsSkipped: !attempt.photoUrls && row.photo_urls != null,
+    prixSkipped: !attempt.prix && row.prix_location != null,
+    multiAgeSkipped: !attempt.multiAge && (row.tranches_age?.length ?? 0) > 0,
+    categorieSkipped: !attempt.categorie && row.categorie != null,
+  };
+}
 
 /**
  * Insert costume; retry without optional columns if missing.
@@ -221,14 +293,7 @@ export async function insertCostumeRow(
       return {
         data: res.data as unknown as Record<string, unknown>,
         error: null as null,
-        sizeColumnsReady: attempt.sizes,
-        photoUrlsReady: attempt.photoUrls,
-        prixReady: attempt.prix,
-        multiAgeReady: attempt.multiAge,
-        sizeFieldsSkipped: !attempt.sizes,
-        photoUrlsSkipped: !attempt.photoUrls && row.photo_urls != null,
-        prixSkipped: !attempt.prix && row.prix_location != null,
-        multiAgeSkipped: !attempt.multiAge && (row.tranches_age?.length ?? 0) > 0,
+        ...writeMeta(attempt, row),
       };
     }
 
@@ -245,10 +310,12 @@ export async function insertCostumeRow(
     photoUrlsReady: false,
     prixReady: false,
     multiAgeReady: false,
+    categorieReady: false,
     sizeFieldsSkipped: false,
     photoUrlsSkipped: false,
     prixSkipped: false,
     multiAgeSkipped: false,
+    categorieSkipped: false,
   };
 }
 
@@ -272,6 +339,7 @@ export async function updateCostumeRow(
         prixSkipped: !attempt.prix && row.prix_location != null,
         multiAgeSkipped:
           !attempt.multiAge && (row.tranches_age?.length ?? 0) > 0,
+        categorieSkipped: !attempt.categorie && row.categorie != null,
       };
     }
     lastError = res.error;
@@ -286,5 +354,6 @@ export async function updateCostumeRow(
     photoUrlsSkipped: false,
     prixSkipped: false,
     multiAgeSkipped: false,
+    categorieSkipped: false,
   };
 }

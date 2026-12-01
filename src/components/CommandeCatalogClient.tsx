@@ -10,8 +10,12 @@ import {
   formatTranchesAge,
 } from "@/components/CostumeSizeFields";
 import { formatPrix } from "@/lib/costume-size";
+import {
+  groupCostumesByCategory,
+  matchesCostumeSearch,
+} from "@/lib/costume-groups";
 import { SafeImage } from "@/components/SafeImage";
-import { Button, PageShell } from "@/components/ui";
+import { Button, PageShell, TextInput } from "@/components/ui";
 import {
   panierCount,
   readPanier,
@@ -27,6 +31,7 @@ type CatalogItem = {
   id: string;
   nom: string;
   theme: string | null;
+  categorie?: string | null;
   photo_url: string | null;
   description: string | null;
   tranche_age: string | null;
@@ -60,6 +65,7 @@ export function CommandeCatalogClient({
   const [loading, setLoading] = useState(Boolean(initialDates));
   const [error, setError] = useState<string | null>(null);
   const [panier, setPanier] = useState<PanierState | null>(null);
+  const [search, setSearch] = useState("");
 
   const refreshPanier = useCallback(() => {
     setPanier(readPanier());
@@ -118,6 +124,8 @@ export function CommandeCatalogClient({
   }
 
   const count = panierCount(panier);
+  const filtered = items.filter((c) => matchesCostumeSearch(c, search));
+  const grouped = groupCostumesByCategory(filtered);
 
   return (
     <PageShell
@@ -138,6 +146,19 @@ export function CommandeCatalogClient({
           setDates(next);
         }}
       />
+
+      <div className="mb-6">
+        <label className="sr-only" htmlFor="commande-search">
+          Rechercher des costumes
+        </label>
+        <TextInput
+          id="commande-search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Rechercher un costume…"
+          autoComplete="off"
+        />
+      </div>
 
       {warnings.map((w) => (
         <p
@@ -163,63 +184,82 @@ export function CommandeCatalogClient({
             Créer des costumes
           </Link>
         </p>
+      ) : filtered.length === 0 ? (
+        <p className="text-sm text-zinc-500">
+          Aucun costume ne correspond à « {search.trim()} ».
+        </p>
       ) : (
-        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => {
-            const age = formatTranchesAge(
-              item.tranches_age?.length ? item.tranches_age : item.tranche_age,
-            );
-            const sizes = formatTailles(item.tailles);
-            const prix =
-              item.prix_location != null ? formatPrix(item.prix_location) : "";
-            return (
-              <li key={item.id}>
-                <Link
-                  href={`/commande/${item.id}`}
-                  className="group block focus:outline-none"
-                >
-                  <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white transition group-hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:group-hover:border-zinc-600">
-                    <SafeImage
-                      src={item.photo_url}
-                      className="aspect-square w-full object-cover"
-                      fallback={
-                        <div className="flex aspect-square w-full items-center justify-center bg-zinc-100 text-sm text-zinc-400 dark:bg-zinc-900">
-                          Photo
+        <div className="space-y-10">
+          {grouped.map((group) => (
+            <section key={group.category}>
+              <h2 className="mb-4 border-b border-zinc-200 pb-2 text-xl font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-50">
+                {group.category}
+              </h2>
+              <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {group.items.map((item) => {
+                  const age = formatTranchesAge(
+                    item.tranches_age?.length
+                      ? item.tranches_age
+                      : item.tranche_age,
+                  );
+                  const sizes = formatTailles(item.tailles);
+                  const prix =
+                    item.prix_location != null
+                      ? formatPrix(item.prix_location)
+                      : "";
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        href={`/commande/${item.id}`}
+                        className="group block focus:outline-none"
+                      >
+                        <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white transition group-hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:group-hover:border-zinc-600">
+                          <SafeImage
+                            src={item.photo_url}
+                            className="aspect-square w-full object-cover"
+                            fallback={
+                              <div className="flex aspect-square w-full items-center justify-center bg-zinc-100 text-sm text-zinc-400 dark:bg-zinc-900">
+                                Photo
+                              </div>
+                            }
+                          />
+                          <div className="space-y-1 p-4">
+                            <h3 className="text-base font-semibold text-zinc-900 group-hover:underline dark:text-zinc-50">
+                              {item.nom}
+                            </h3>
+                            {item.theme ? (
+                              <p className="text-xs text-zinc-500">
+                                {item.theme}
+                              </p>
+                            ) : null}
+                            <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                              {item.disponible} disponible
+                              {item.disponible > 1 ? "s" : ""}
+                              <span className="font-normal text-zinc-500">
+                                {" "}
+                                / {item.total}
+                              </span>
+                            </p>
+                            {prix ? (
+                              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                                {prix}
+                              </p>
+                            ) : null}
+                            {age || sizes ? (
+                              <p className="text-xs text-zinc-500">
+                                {[age, sizes].filter(Boolean).join(" · ")}
+                              </p>
+                            ) : null}
+                          </div>
                         </div>
-                      }
-                    />
-                    <div className="space-y-1 p-4">
-                      <h2 className="text-base font-semibold text-zinc-900 group-hover:underline dark:text-zinc-50">
-                        {item.nom}
-                      </h2>
-                      {item.theme ? (
-                        <p className="text-xs text-zinc-500">{item.theme}</p>
-                      ) : null}
-                      <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                        {item.disponible} disponible
-                        {item.disponible > 1 ? "s" : ""}
-                        <span className="font-normal text-zinc-500">
-                          {" "}
-                          / {item.total}
-                        </span>
-                      </p>
-                      {prix ? (
-                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                          {prix}
-                        </p>
-                      ) : null}
-                      {age || sizes ? (
-                        <p className="text-xs text-zinc-500">
-                          {[age, sizes].filter(Boolean).join(" · ")}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </PageShell>
   );

@@ -136,6 +136,7 @@ export async function PATCH(request: Request, context: Ctx) {
     const updates = {
       nom,
       theme: emptyToNull(formData.get("theme")),
+      categorie: emptyToNull(formData.get("categorie")),
       description: emptyToNull(formData.get("description")),
       nombre: Math.max(1, Number(formData.get("nombre") || 1) || 1),
       tranche_age: tranches_age[0] ?? null,
@@ -146,8 +147,14 @@ export async function PATCH(request: Request, context: Ctx) {
       photo_urls,
     };
 
-    const { error, sizeFieldsSkipped, photoUrlsSkipped, prixSkipped, multiAgeSkipped } =
-      await updateCostumeRow(supabase, id, updates);
+    const {
+      error,
+      sizeFieldsSkipped,
+      photoUrlsSkipped,
+      prixSkipped,
+      multiAgeSkipped,
+      categorieSkipped,
+    } = await updateCostumeRow(supabase, id, updates);
 
     if (error) {
       const code = classifySupabaseError(error.message);
@@ -171,6 +178,11 @@ export async function PATCH(request: Request, context: Ctx) {
     if (prixSkipped || multiAgeSkipped) {
       warnings.push(
         "Prix / âges multiples non enregistrés — exécutez docs/sql/costume-prix-ages.sql.",
+      );
+    }
+    if (categorieSkipped) {
+      warnings.push(
+        "Catégorie non enregistrée — exécutez docs/sql/costume-categorie.sql.",
       );
     }
 
