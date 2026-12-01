@@ -10,7 +10,9 @@ export const SAMPLE_COSTUMES = [
     description:
       "Costume de soldat de bois scintillant — idéal pour les parades et spectacles.",
     tranche_age: "adulte",
+    tranches_age: ["adolescent", "adulte"],
     tailles: ["S", "M", "L"],
+    prix_location: 225,
     total: 12,
     disponible: 12,
     reserved: 0,
@@ -23,7 +25,9 @@ export const SAMPLE_COSTUMES = [
     photo_urls: [] as string[],
     description: "Ailes et robe légères pour les scènes de forêt enchantée.",
     tranche_age: "enfant",
+    tranches_age: ["enfant"],
     tailles: ["XS", "S"],
+    prix_location: 225,
     total: 6,
     disponible: 4,
     reserved: 2,
@@ -36,7 +40,9 @@ export const SAMPLE_COSTUMES = [
     photo_urls: [] as string[],
     description: "Manteau royal et accessoires pour tableaux hivernaux.",
     tranche_age: "adolescent",
+    tranches_age: ["adolescent", "adulte"],
     tailles: ["M", "L", "XL"],
+    prix_location: 225,
     total: 3,
     disponible: 3,
     reserved: 0,
@@ -82,5 +88,46 @@ export const SAMPLE_PIECES = [
       photo_url: null as string | null,
       stock_total: 10,
     },
+  },
+];
+
+export const SAMPLE_COMMANDES = [
+  {
+    id: "sample-cmd-1",
+    client_nom: "École du Plateau",
+    date_debut: "2026-12-10",
+    date_fin: "2026-12-12",
+    statut: "confirmee",
+    costume_count: 16,
+    lines: [
+      {
+        costume_id: "sample-soldat",
+        nom: "Costume Soldat à paillettes",
+        quantite: 10,
+        prix_location: 225,
+      },
+      {
+        costume_id: "sample-prince",
+        nom: "Costume Prince du Pôle Nord",
+        quantite: 6,
+        prix_location: 225,
+      },
+    ],
+  },
+  {
+    id: "sample-cmd-2",
+    client_nom: "Festival d’hiver",
+    date_debut: "2026-12-20",
+    date_fin: "2026-12-22",
+    statut: "brouillon",
+    costume_count: 4,
+    lines: [
+      {
+        costume_id: "sample-fee",
+        nom: "Costume Fée papillon",
+        quantite: 4,
+        prix_location: 225,
+      },
+    ],
   },
 ];

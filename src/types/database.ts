@@ -87,7 +87,9 @@ export interface Database {
           description: string | null;
           nombre: number | null;
           tranche_age: string | null;
+          tranches_age: string[] | null;
           tailles: string[] | null;
+          prix_location: number | null;
           created_at: string | null;
           updated_at: string | null;
         };
@@ -100,7 +102,9 @@ export interface Database {
           description?: string | null;
           nombre?: number | null;
           tranche_age?: string | null;
+          tranches_age?: string[] | null;
           tailles?: string[] | null;
+          prix_location?: number | null;
           created_at?: string | null;
           updated_at?: string | null;
         };
@@ -113,7 +117,9 @@ export interface Database {
           description?: string | null;
           nombre?: number | null;
           tranche_age?: string | null;
+          tranches_age?: string[] | null;
           tailles?: string[] | null;
+          prix_location?: number | null;
           created_at?: string | null;
           updated_at?: string | null;
         };

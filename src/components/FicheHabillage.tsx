@@ -4,7 +4,7 @@ import { Printer } from "lucide-react";
 import type { CostumePieceWithPiece } from "@/types/database";
 import {
   formatTailles,
-  formatTrancheAge,
+  formatTranchesAge,
 } from "@/components/CostumeSizeFields";
 import { SafeImage } from "@/components/SafeImage";
 import { Button } from "@/components/ui";
@@ -15,6 +15,7 @@ export function FicheHabillage({
   description,
   nombre,
   trancheAge,
+  tranchesAge,
   tailles,
   items,
 }: {
@@ -23,6 +24,7 @@ export function FicheHabillage({
   description?: string | null;
   nombre?: number | null;
   trancheAge?: string | null;
+  tranchesAge?: string[] | null;
   tailles?: string[] | null;
   items: CostumePieceWithPiece[];
 }) {
@@ -53,9 +55,12 @@ export function FicheHabillage({
               Nombre : {nombre}
             </p>
           ) : null}
-          {formatTrancheAge(trancheAge) ? (
+          {formatTranchesAge(tranchesAge?.length ? tranchesAge : trancheAge) ? (
             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-              Tranche d’âge : {formatTrancheAge(trancheAge)}
+              Tranches d’âge :{" "}
+              {formatTranchesAge(
+                tranchesAge?.length ? tranchesAge : trancheAge,
+              )}
             </p>
           ) : null}
           {formatTailles(tailles) ? (

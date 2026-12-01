@@ -6,7 +6,7 @@ import { Pencil } from "lucide-react";
 import { CostumePhotoGallery } from "@/components/CostumePhotoGallery";
 import {
   formatTailles,
-  formatTrancheAge,
+  formatTranchesAge,
 } from "@/components/CostumeSizeFields";
 import { FicheHabillage } from "@/components/FicheHabillage";
 import { Button, PageShell } from "@/components/ui";
@@ -22,7 +22,9 @@ type Costume = {
   photo_urls?: string[] | null;
   nombre?: number | null;
   tranche_age?: string | null;
+  tranches_age?: string[] | null;
   tailles?: string[] | null;
+  prix_location?: number | null;
 };
 
 export function CostumePrintClient({ costumeId }: { costumeId: string }) {
@@ -121,8 +123,16 @@ export function CostumePrintClient({ costumeId }: { costumeId: string }) {
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Quantité : {costume.nombre ?? 1}
             {costume.theme ? ` · Thème : ${costume.theme}` : ""}
-            {formatTrancheAge(costume.tranche_age)
-              ? ` · ${formatTrancheAge(costume.tranche_age)}`
+            {formatTranchesAge(
+              costume.tranches_age?.length
+                ? costume.tranches_age
+                : costume.tranche_age,
+            )
+              ? ` · ${formatTranchesAge(
+                  costume.tranches_age?.length
+                    ? costume.tranches_age
+                    : costume.tranche_age,
+                )}`
               : ""}
             {formatTailles(costume.tailles)
               ? ` · Tailles : ${formatTailles(costume.tailles)}`
@@ -158,6 +168,7 @@ export function CostumePrintClient({ costumeId }: { costumeId: string }) {
         description={costume.description}
         nombre={costume.nombre}
         trancheAge={costume.tranche_age}
+        tranchesAge={costume.tranches_age}
         tailles={costume.tailles}
         items={links}
       />

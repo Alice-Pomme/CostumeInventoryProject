@@ -17,9 +17,12 @@ import {
   resolveCostumePhotosFromForm,
 } from "@/lib/costume-photos";
 import {
+  parsePrixLocation,
   parseTailles,
-  parseTrancheAge,
+  parseTranchesAge,
+  prixFromRow,
   taillesFromRow,
+  tranchesAgeFromRow,
 } from "@/lib/costume-size";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +38,9 @@ type CostumeDto = {
   description: string | null;
   nombre: number;
   tranche_age: string | null;
+  tranches_age: string[];
   tailles: string[];
+  prix_location: number;
 };
 
 function hostLabel(): string | null {
@@ -59,12 +64,7 @@ function toCostume(row: Record<string, unknown>): CostumeDto | null {
   const nom = row.nom == null ? "" : String(row.nom);
   if (!id || !nom.trim()) return null;
   const nombreRaw = row.nombre;
-  const tranche =
-    typeof row.tranche_age === "string"
-      ? row.tranche_age
-      : row.tranche_age == null
-        ? null
-        : String(row.tranche_age);
+  const ages = tranchesAgeFromRow(row);
   const urls = photoUrlsFromRow(row);
   const coverRaw =
     typeof row.photo_url === "string"
@@ -95,8 +95,10 @@ function toCostume(row: Record<string, unknown>): CostumeDto | null {
         : nombreRaw == null
           ? 1
           : Number(nombreRaw) || 1,
-    tranche_age: tranche && tranche.trim() ? tranche : null,
+    tranche_age: ages[0] ?? null,
+    tranches_age: ages,
     tailles: taillesFromRow(row.tailles),
+    prix_location: prixFromRow(row.prix_location),
   };
 }
 
@@ -127,8 +129,14 @@ export async function GET(request: Request) {
 
   try {
     const supabase = createServiceClient();
-    const { data, error, sizeColumnsReady, photoUrlsReady } =
-      await listCostumesRows(supabase);
+    const {
+      data,
+      error,
+      sizeColumnsReady,
+      photoUrlsReady,
+      prixReady,
+      multiAgeReady,
+    } = await listCostumesRows(supabase);
 
     if (error) {
       const code = classifySupabaseError(error.message);
@@ -156,6 +164,11 @@ export async function GET(request: Request) {
     if (!photoUrlsReady) {
       warnings.push(
         "Colonne photo_urls absente — une seule photo (couverture) est utilisée. Exécutez docs/sql/costume-photos.sql.",
+      );
+    }
+    if (!prixReady || !multiAgeReady) {
+      warnings.push(
+        "Colonnes prix / tranches d’âge multiples absentes — exécutez docs/sql/costume-prix-ages.sql.",
       );
     }
 
@@ -210,8 +223,10 @@ export async function POST(request: Request) {
 
     const supabase = createServiceClient();
     const nombre = Math.max(1, Number(formData.get("nombre") || 1) || 1);
-    const tranche_age = parseTrancheAge(formData.get("tranche_age"));
+    const tranches_age = parseTranchesAge(formData);
+    const tranche_age = tranches_age[0] ?? null;
     const tailles = parseTailles(formData);
+    const prix_location = parsePrixLocation(formData.get("prix_location"));
     const { data, error, sizeFieldsSkipped, photoUrlsSkipped } =
       await insertCostumeRow(supabase, {
         nom,
@@ -219,7 +234,9 @@ export async function POST(request: Request) {
         description: emptyToNull(formData.get("description")),
         nombre,
         tranche_age,
+        tranches_age,
         tailles,
+        prix_location,
         photo_url: null,
         photo_urls: [],
       });
@@ -243,7 +260,9 @@ export async function POST(request: Request) {
           description: emptyToNull(formData.get("description")),
           nombre,
           tranche_age,
+          tranches_age,
           tailles,
+          prix_location,
           photo_url: photos.photo_url,
           photo_urls: photos.photo_urls,
         });

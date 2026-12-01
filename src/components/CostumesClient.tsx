@@ -8,8 +8,9 @@ import { CostumePhotosField } from "@/components/CostumePhotosField";
 import {
   CostumeSizeFields,
   formatTailles,
-  formatTrancheAge,
+  formatTranchesAge,
 } from "@/components/CostumeSizeFields";
+import { formatPrix } from "@/lib/costume-size";
 import { PieceSearchPicker } from "@/components/PieceSearchPicker";
 import { SafeImage } from "@/components/SafeImage";
 import { Button, Field, PageShell, TextArea, TextInput } from "@/components/ui";
@@ -24,7 +25,9 @@ type CostumeRow = {
   description: string | null;
   nombre?: number;
   tranche_age?: string | null;
+  tranches_age?: string[];
   tailles?: string[];
+  prix_location?: number;
 };
 
 type PieceOption = {
@@ -234,11 +237,22 @@ export function CostumesClient() {
                   <p className="mt-0.5 text-sm text-zinc-500">
                     Quantité : {costume.nombre ?? 1}
                     {costume.theme ? ` · ${costume.theme}` : ""}
-                    {formatTrancheAge(costume.tranche_age)
-                      ? ` · ${formatTrancheAge(costume.tranche_age)}`
+                    {formatTranchesAge(
+                      costume.tranches_age?.length
+                        ? costume.tranches_age
+                        : costume.tranche_age,
+                    )
+                      ? ` · ${formatTranchesAge(
+                          costume.tranches_age?.length
+                            ? costume.tranches_age
+                            : costume.tranche_age,
+                        )}`
                       : ""}
                     {formatTailles(costume.tailles)
                       ? ` · ${formatTailles(costume.tailles)}`
+                      : ""}
+                    {costume.prix_location != null
+                      ? ` · ${formatPrix(costume.prix_location)}`
                       : ""}
                   </p>
                   {costume.description ? (

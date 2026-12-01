@@ -6,6 +6,7 @@ const links = [
   { href: "/costumes", label: "Costumes" },
   { href: "/commande", label: "Commander" },
   { href: "/commandes", label: "Commandes" },
+  { href: "/admin", label: "Admin" },
 ];
 
 export function AppNav() {

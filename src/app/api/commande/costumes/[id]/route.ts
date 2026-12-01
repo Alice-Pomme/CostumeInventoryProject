@@ -7,11 +7,16 @@ import {
 import {
   COSTUME_SELECT_BASE,
   COSTUME_SELECT_FULL,
+  COSTUME_SELECT_PRIX,
   COSTUME_SELECT_SIZES,
   isMissingColumnError,
 } from "@/lib/costume-columns";
 import { photoUrlsFromRow, coverFromPhotos } from "@/lib/costume-photos";
-import { taillesFromRow } from "@/lib/costume-size";
+import {
+  prixFromRow,
+  taillesFromRow,
+  tranchesAgeFromRow,
+} from "@/lib/costume-size";
 import { isIsoDate } from "@/lib/rental-dates";
 import {
   classifySupabaseError,
@@ -32,6 +37,7 @@ async function loadCostume(
 ) {
   for (const select of [
     COSTUME_SELECT_FULL,
+    COSTUME_SELECT_PRIX,
     COSTUME_SELECT_SIZES,
     COSTUME_SELECT_BASE,
   ]) {
@@ -160,7 +166,9 @@ export async function GET(request: Request, context: Ctx) {
           photo_urls: urls,
           tranche_age:
             typeof row.tranche_age === "string" ? row.tranche_age : null,
+          tranches_age: tranchesAgeFromRow(row),
           tailles: taillesFromRow(row.tailles),
+          prix_location: prixFromRow(row.prix_location),
           total: stock.total,
           disponible: stock.disponible,
           reserved: stock.reserved,

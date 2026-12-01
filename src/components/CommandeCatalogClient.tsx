@@ -7,8 +7,9 @@ import { CommandeDateLock } from "@/components/CommandeDateLock";
 import { CommandeDatesBanner } from "@/components/CommandeDatesBanner";
 import {
   formatTailles,
-  formatTrancheAge,
+  formatTranchesAge,
 } from "@/components/CostumeSizeFields";
+import { formatPrix } from "@/lib/costume-size";
 import { SafeImage } from "@/components/SafeImage";
 import { Button, PageShell } from "@/components/ui";
 import {
@@ -29,7 +30,9 @@ type CatalogItem = {
   photo_url: string | null;
   description: string | null;
   tranche_age: string | null;
+  tranches_age?: string[];
   tailles: string[];
+  prix_location?: number;
   total: number;
   disponible: number;
 };
@@ -163,8 +166,12 @@ export function CommandeCatalogClient({
       ) : (
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => {
-            const age = formatTrancheAge(item.tranche_age);
+            const age = formatTranchesAge(
+              item.tranches_age?.length ? item.tranches_age : item.tranche_age,
+            );
             const sizes = formatTailles(item.tailles);
+            const prix =
+              item.prix_location != null ? formatPrix(item.prix_location) : "";
             return (
               <li key={item.id}>
                 <Link
@@ -196,6 +203,11 @@ export function CommandeCatalogClient({
                           / {item.total}
                         </span>
                       </p>
+                      {prix ? (
+                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                          {prix}
+                        </p>
+                      ) : null}
                       {age || sizes ? (
                         <p className="text-xs text-zinc-500">
                           {[age, sizes].filter(Boolean).join(" · ")}

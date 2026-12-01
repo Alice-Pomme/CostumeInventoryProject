@@ -9,6 +9,7 @@ export type PanierLine = {
   nom: string;
   photo_url: string | null;
   quantite: number;
+  prix_location: number;
 };
 
 export type PanierState = {
@@ -39,6 +40,10 @@ export function readPanier(): PanierState | null {
           nom: String(l.nom ?? ""),
           photo_url: l.photo_url ? String(l.photo_url) : null,
           quantite: Math.max(1, Number(l.quantite) || 1),
+          prix_location: Math.max(
+            0,
+            Number((l as { prix_location?: unknown }).prix_location) || 225,
+          ),
         }))
         .filter((l) => l.costumeId && l.nom),
     };
@@ -85,6 +90,7 @@ export function upsertPanierLine(
       ...nextLines[idx],
       nom: line.nom,
       photo_url: line.photo_url,
+      prix_location: line.prix_location,
       quantite: Math.min(
         nextLines[idx].quantite + qty,
         Math.max(0, maxAvailable),

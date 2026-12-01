@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { friendlyDbError } from "@/lib/db-errors";
-import { parseTailles, parseTrancheAge } from "@/lib/costume-size";
+import {
+  parsePrixLocation,
+  parseTailles,
+  parseTranchesAge,
+} from "@/lib/costume-size";
 import { createClient } from "@/lib/supabase/server";
 import { sanitizeStoredImageUrl } from "@/lib/safe-image-url";
 
@@ -29,6 +33,7 @@ export async function createCostume(formData: FormData) {
   if (!nom) throw new Error("Le nom est obligatoire.");
 
   const nombre = Math.max(1, Number(formData.get("nombre") || 1) || 1);
+  const tranches_age = parseTranchesAge(formData);
   const { data, error } = await supabase
     .from("costumes")
     .insert({
@@ -36,8 +41,10 @@ export async function createCostume(formData: FormData) {
       theme: emptyToNull(formData.get("theme")),
       description: emptyToNull(formData.get("description")),
       nombre,
-      tranche_age: parseTrancheAge(formData.get("tranche_age")),
+      tranche_age: tranches_age[0] ?? null,
+      tranches_age,
       tailles: parseTailles(formData),
+      prix_location: parsePrixLocation(formData.get("prix_location")),
       photo_url: photoUrlFromForm(formData),
     })
     .select("id")
@@ -54,6 +61,7 @@ export async function updateCostume(costumeId: string, formData: FormData) {
   if (!nom) throw new Error("Le nom est obligatoire.");
 
   const nombre = Math.max(1, Number(formData.get("nombre") || 1) || 1);
+  const tranches_age = parseTranchesAge(formData);
   const { error } = await supabase
     .from("costumes")
     .update({
@@ -61,8 +69,10 @@ export async function updateCostume(costumeId: string, formData: FormData) {
       theme: emptyToNull(formData.get("theme")),
       description: emptyToNull(formData.get("description")),
       nombre,
-      tranche_age: parseTrancheAge(formData.get("tranche_age")),
+      tranche_age: tranches_age[0] ?? null,
+      tranches_age,
       tailles: parseTailles(formData),
+      prix_location: parsePrixLocation(formData.get("prix_location")),
       photo_url: photoUrlFromForm(formData),
     })
     .eq("id", costumeId);

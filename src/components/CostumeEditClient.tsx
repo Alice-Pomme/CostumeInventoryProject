@@ -26,7 +26,9 @@ type Costume = {
   photo_urls?: string[] | null;
   nombre?: number | null;
   tranche_age?: string | null;
+  tranches_age?: string[] | null;
   tailles?: string[] | null;
+  prix_location?: number | null;
 };
 
 type PieceOption = {
@@ -230,7 +232,9 @@ export function CostumeEditClient({ costumeId }: { costumeId: string }) {
         </Field>
         <CostumeSizeFields
           defaultTrancheAge={costume.tranche_age}
+          defaultTranchesAge={costume.tranches_age}
           defaultTailles={costume.tailles}
+          defaultPrix={costume.prix_location}
         />
         <div className="sm:col-span-2">
           <Field label="Description / note">

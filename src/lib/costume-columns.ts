@@ -3,7 +3,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const COSTUME_SELECT_FULL =
-  "id, nom, theme, photo_url, photo_urls, description, nombre, tranche_age, tailles";
+  "id, nom, theme, photo_url, photo_urls, description, nombre, tranche_age, tranches_age, tailles, prix_location";
+
+export const COSTUME_SELECT_PRIX =
+  "id, nom, theme, photo_url, description, nombre, tranche_age, tranches_age, tailles, prix_location";
 
 export const COSTUME_SELECT_SIZES =
   "id, nom, theme, photo_url, description, nombre, tranche_age, tailles";
@@ -22,8 +25,10 @@ export function isMissingColumnError(
     lower.includes("could not find the") ||
     (lower.includes("column") && lower.includes("schema cache")) ||
     lower.includes("tranche_age") ||
+    lower.includes("tranches_age") ||
     lower.includes("tailles") ||
-    lower.includes("photo_urls")
+    lower.includes("photo_urls") ||
+    lower.includes("prix_location")
   );
 }
 
@@ -33,7 +38,9 @@ export type CostumeWrite = {
   description: string | null;
   nombre: number;
   tranche_age: string | null;
+  tranches_age?: string[];
   tailles: string[];
+  prix_location?: number;
   photo_url?: string | null;
   photo_urls?: string[] | null;
 };
@@ -43,77 +50,102 @@ type ListResult = {
   error: { message: string } | null;
   sizeColumnsReady: boolean;
   photoUrlsReady: boolean;
+  prixReady: boolean;
+  multiAgeReady: boolean;
+};
+
+type WriteOpts = {
+  sizes: boolean;
+  photoUrls: boolean;
+  prix: boolean;
+  multiAge: boolean;
 };
 
 /**
- * List costumes with graceful column fallbacks
- * (photo_urls → sizes → base).
+ * List costumes with graceful column fallbacks.
  */
 export async function listCostumesRows(
   supabase: SupabaseClient,
 ): Promise<ListResult> {
-  const full = await supabase
-    .from("costumes")
-    .select(COSTUME_SELECT_FULL)
-    .order("nom");
-
-  if (!full.error) {
-    return {
-      data: (full.data ?? []) as Record<string, unknown>[],
-      error: null,
+  const attempts: Array<{
+    select: string;
+    sizeColumnsReady: boolean;
+    photoUrlsReady: boolean;
+    prixReady: boolean;
+    multiAgeReady: boolean;
+  }> = [
+    {
+      select: COSTUME_SELECT_FULL,
       sizeColumnsReady: true,
       photoUrlsReady: true,
-    };
-  }
-
-  if (!isMissingColumnError(full.error.message)) {
-    return {
-      data: null,
-      error: full.error,
-      sizeColumnsReady: false,
-      photoUrlsReady: false,
-    };
-  }
-
-  const sizes = await supabase
-    .from("costumes")
-    .select(COSTUME_SELECT_SIZES)
-    .order("nom");
-
-  if (!sizes.error) {
-    return {
-      data: (sizes.data ?? []) as Record<string, unknown>[],
-      error: null,
+      prixReady: true,
+      multiAgeReady: true,
+    },
+    {
+      select: COSTUME_SELECT_PRIX,
       sizeColumnsReady: true,
       photoUrlsReady: false,
-    };
-  }
-
-  if (!isMissingColumnError(sizes.error.message)) {
-    return {
-      data: null,
-      error: sizes.error,
+      prixReady: true,
+      multiAgeReady: true,
+    },
+    {
+      select: COSTUME_SELECT_SIZES,
+      sizeColumnsReady: true,
+      photoUrlsReady: false,
+      prixReady: false,
+      multiAgeReady: false,
+    },
+    {
+      select: COSTUME_SELECT_BASE,
       sizeColumnsReady: false,
       photoUrlsReady: false,
-    };
+      prixReady: false,
+      multiAgeReady: false,
+    },
+  ];
+
+  let lastError: { message: string } | null = null;
+  for (const attempt of attempts) {
+    const res = await supabase
+      .from("costumes")
+      .select(attempt.select)
+      .order("nom");
+    if (!res.error) {
+      return {
+        data: (res.data ?? []) as unknown as Record<string, unknown>[],
+        error: null,
+        sizeColumnsReady: attempt.sizeColumnsReady,
+        photoUrlsReady: attempt.photoUrlsReady,
+        prixReady: attempt.prixReady,
+        multiAgeReady: attempt.multiAgeReady,
+      };
+    }
+    lastError = res.error;
+    if (!isMissingColumnError(res.error.message)) {
+      return {
+        data: null,
+        error: res.error,
+        sizeColumnsReady: false,
+        photoUrlsReady: false,
+        prixReady: false,
+        multiAgeReady: false,
+      };
+    }
   }
 
-  const base = await supabase
-    .from("costumes")
-    .select(COSTUME_SELECT_BASE)
-    .order("nom");
-
   return {
-    data: (base.data ?? null) as Record<string, unknown>[] | null,
-    error: base.error,
+    data: null,
+    error: lastError,
     sizeColumnsReady: false,
     photoUrlsReady: false,
+    prixReady: false,
+    multiAgeReady: false,
   };
 }
 
 function stripOptionalColumns(
   row: CostumeWrite,
-  opts: { sizes: boolean; photoUrls: boolean },
+  opts: WriteOpts,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {
     nom: row.nom,
@@ -126,11 +158,48 @@ function stripOptionalColumns(
     out.tranche_age = row.tranche_age;
     out.tailles = row.tailles;
   }
+  if (opts.multiAge && row.tranches_age !== undefined) {
+    out.tranches_age = row.tranches_age ?? [];
+  }
+  if (opts.prix && row.prix_location !== undefined) {
+    out.prix_location = row.prix_location;
+  }
   if (opts.photoUrls && row.photo_urls !== undefined) {
     out.photo_urls = row.photo_urls ?? [];
   }
   return out;
 }
+
+const WRITE_ATTEMPTS: Array<WriteOpts & { select: string }> = [
+  {
+    sizes: true,
+    photoUrls: true,
+    prix: true,
+    multiAge: true,
+    select: COSTUME_SELECT_FULL,
+  },
+  {
+    sizes: true,
+    photoUrls: false,
+    prix: true,
+    multiAge: true,
+    select: COSTUME_SELECT_PRIX,
+  },
+  {
+    sizes: true,
+    photoUrls: false,
+    prix: false,
+    multiAge: false,
+    select: COSTUME_SELECT_SIZES,
+  },
+  {
+    sizes: false,
+    photoUrls: false,
+    prix: false,
+    multiAge: false,
+    select: COSTUME_SELECT_BASE,
+  },
+];
 
 /**
  * Insert costume; retry without optional columns if missing.
@@ -139,18 +208,8 @@ export async function insertCostumeRow(
   supabase: SupabaseClient,
   row: CostumeWrite,
 ) {
-  const attempts: Array<{
-    sizes: boolean;
-    photoUrls: boolean;
-    select: string;
-  }> = [
-    { sizes: true, photoUrls: true, select: COSTUME_SELECT_FULL },
-    { sizes: true, photoUrls: false, select: COSTUME_SELECT_SIZES },
-    { sizes: false, photoUrls: false, select: COSTUME_SELECT_BASE },
-  ];
-
   let lastError: { message: string } | null = null;
-  for (const attempt of attempts) {
+  for (const attempt of WRITE_ATTEMPTS) {
     const payload = stripOptionalColumns(row, attempt);
     const res = await supabase
       .from("costumes")
@@ -164,8 +223,12 @@ export async function insertCostumeRow(
         error: null as null,
         sizeColumnsReady: attempt.sizes,
         photoUrlsReady: attempt.photoUrls,
+        prixReady: attempt.prix,
+        multiAgeReady: attempt.multiAge,
         sizeFieldsSkipped: !attempt.sizes,
         photoUrlsSkipped: !attempt.photoUrls && row.photo_urls != null,
+        prixSkipped: !attempt.prix && row.prix_location != null,
+        multiAgeSkipped: !attempt.multiAge && (row.tranches_age?.length ?? 0) > 0,
       };
     }
 
@@ -180,8 +243,12 @@ export async function insertCostumeRow(
     error: lastError,
     sizeColumnsReady: false,
     photoUrlsReady: false,
+    prixReady: false,
+    multiAgeReady: false,
     sizeFieldsSkipped: false,
     photoUrlsSkipped: false,
+    prixSkipped: false,
+    multiAgeSkipped: false,
   };
 }
 
@@ -193,14 +260,8 @@ export async function updateCostumeRow(
   id: string,
   row: CostumeWrite,
 ) {
-  const attempts: Array<{ sizes: boolean; photoUrls: boolean }> = [
-    { sizes: true, photoUrls: true },
-    { sizes: true, photoUrls: false },
-    { sizes: false, photoUrls: false },
-  ];
-
   let lastError: { message: string } | null = null;
-  for (const attempt of attempts) {
+  for (const attempt of WRITE_ATTEMPTS) {
     const payload = stripOptionalColumns(row, attempt);
     const res = await supabase.from("costumes").update(payload).eq("id", id);
     if (!res.error) {
@@ -208,6 +269,9 @@ export async function updateCostumeRow(
         error: null as null,
         sizeFieldsSkipped: !attempt.sizes,
         photoUrlsSkipped: !attempt.photoUrls && row.photo_urls != null,
+        prixSkipped: !attempt.prix && row.prix_location != null,
+        multiAgeSkipped:
+          !attempt.multiAge && (row.tranches_age?.length ?? 0) > 0,
       };
     }
     lastError = res.error;
@@ -220,5 +284,7 @@ export async function updateCostumeRow(
     error: lastError,
     sizeFieldsSkipped: false,
     photoUrlsSkipped: false,
+    prixSkipped: false,
+    multiAgeSkipped: false,
   };
 }

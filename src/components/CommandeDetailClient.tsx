@@ -8,8 +8,9 @@ import { CommandeDatesBanner } from "@/components/CommandeDatesBanner";
 import { CostumePhotoGallery } from "@/components/CostumePhotoGallery";
 import {
   formatTailles,
-  formatTrancheAge,
+  formatTranchesAge,
 } from "@/components/CostumeSizeFields";
+import { DEFAULT_PRIX_LOCATION, formatPrix } from "@/lib/costume-size";
 import { SafeImage } from "@/components/SafeImage";
 import { Button, PageShell } from "@/components/ui";
 import {
@@ -46,7 +47,9 @@ type CostumeDetail = {
   photo_url: string | null;
   photo_urls: string[];
   tranche_age: string | null;
+  tranches_age?: string[];
   tailles: string[];
+  prix_location?: number;
   total: number;
   disponible: number;
 };
@@ -152,6 +155,7 @@ export function CommandeDetailClient({
         nom: costume.nom,
         photo_url: costume.photo_url,
         quantite: qty,
+        prix_location: costume.prix_location ?? DEFAULT_PRIX_LOCATION,
       },
       max,
     );
@@ -202,12 +206,20 @@ export function CommandeDetailClient({
             />
 
             <div className="space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
-              {formatTrancheAge(costume.tranche_age) ? (
+              {formatTranchesAge(
+                costume.tranches_age?.length
+                  ? costume.tranches_age
+                  : costume.tranche_age,
+              ) ? (
                 <p>
                   <span className="font-medium text-zinc-900 dark:text-zinc-50">
-                    Tranche d’âge :{" "}
+                    Tranches d’âge :{" "}
                   </span>
-                  {formatTrancheAge(costume.tranche_age)}
+                  {formatTranchesAge(
+                    costume.tranches_age?.length
+                      ? costume.tranches_age
+                      : costume.tranche_age,
+                  )}
                 </p>
               ) : null}
               {formatTailles(costume.tailles) ? (
@@ -218,6 +230,12 @@ export function CommandeDetailClient({
                   {formatTailles(costume.tailles)}
                 </p>
               ) : null}
+              <p>
+                <span className="font-medium text-zinc-900 dark:text-zinc-50">
+                  Prix :{" "}
+                </span>
+                {formatPrix(costume.prix_location ?? DEFAULT_PRIX_LOCATION)}
+              </p>
               <p>
                 <span className="font-medium text-zinc-900 dark:text-zinc-50">
                   Disponibles :{" "}

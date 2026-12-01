@@ -42,7 +42,9 @@ create table if not exists public.costumes (
   description text,
   nombre integer not null default 1,
   tranche_age text,
+  tranches_age text[] not null default '{}',
   tailles text[] not null default '{}',
+  prix_location numeric(10, 2) not null default 225,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   constraint costumes_tranche_age_check
@@ -64,6 +66,12 @@ alter table public.costumes
 
 alter table public.costumes
   add column if not exists photo_urls text[] not null default '{}';
+
+alter table public.costumes
+  add column if not exists tranches_age text[] not null default '{}';
+
+alter table public.costumes
+  add column if not exists prix_location numeric(10, 2) not null default 225;
 
 alter table public.costumes enable row level security;
 

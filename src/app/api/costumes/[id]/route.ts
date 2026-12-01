@@ -10,7 +10,8 @@ import { updateCostumeRow } from "@/lib/costume-columns";
 import { resolveCostumePhotosFromForm } from "@/lib/costume-photos";
 import {
   parseTailles,
-  parseTrancheAge,
+  parsePrixLocation,
+  parseTranchesAge,
 } from "@/lib/costume-size";
 
 export const dynamic = "force-dynamic";
@@ -131,18 +132,21 @@ export async function PATCH(request: Request, context: Ctx) {
       );
     }
 
+    const tranches_age = parseTranchesAge(formData);
     const updates = {
       nom,
       theme: emptyToNull(formData.get("theme")),
       description: emptyToNull(formData.get("description")),
       nombre: Math.max(1, Number(formData.get("nombre") || 1) || 1),
-      tranche_age: parseTrancheAge(formData.get("tranche_age")),
+      tranche_age: tranches_age[0] ?? null,
+      tranches_age,
       tailles: parseTailles(formData),
+      prix_location: parsePrixLocation(formData.get("prix_location")),
       photo_url,
       photo_urls,
     };
 
-    const { error, sizeFieldsSkipped, photoUrlsSkipped } =
+    const { error, sizeFieldsSkipped, photoUrlsSkipped, prixSkipped, multiAgeSkipped } =
       await updateCostumeRow(supabase, id, updates);
 
     if (error) {
@@ -162,6 +166,11 @@ export async function PATCH(request: Request, context: Ctx) {
     if (photoUrlsSkipped) {
       warnings.push(
         "Multi-photos limitées à la couverture — exécutez docs/sql/costume-photos.sql.",
+      );
+    }
+    if (prixSkipped || multiAgeSkipped) {
+      warnings.push(
+        "Prix / âges multiples non enregistrés — exécutez docs/sql/costume-prix-ages.sql.",
       );
     }
 
