@@ -131,7 +131,7 @@ export async function GET(request: Request) {
         warnings: lignesReady
           ? []
           : [
-              "Table commande_lignes absente — disponibilité basée sur commandes.costume_id. Exécutez docs/sql/commande-lignes.sql.",
+              "Compatibilité: table lignes absente — disponibilité approximative.",
             ],
       },
       { headers: NO_STORE },

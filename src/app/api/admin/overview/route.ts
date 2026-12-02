@@ -137,11 +137,11 @@ export async function GET(request: Request) {
         ok: true,
         reserved_dates: rentalReservedDates(summary),
         commandes: summary,
-        // Soft prototype note — full SQL is in docs/sql/commande-lignes.sql
+        // Soft note only when the table is truly missing.
         warnings: lignesReady
           ? []
           : [
-              "Note: lignes de commande non disponibles — regroupement par client et dates.",
+              "Compatibilité: table lignes absente — regroupement approximatif.",
             ],
       },
       { headers: NO_STORE },

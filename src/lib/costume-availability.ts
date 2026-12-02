@@ -3,7 +3,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { datesOverlap } from "@/lib/availability";
 import { isMissingColumnError } from "@/lib/costume-columns";
-import { reservationHoldEnd } from "@/lib/rental-dates";
+import {
+  reservationLockEnd,
+  reservationLockStart,
+} from "@/lib/rental-dates";
 import {
   COMMANDE_STATUTS_RESERVANT,
   type CommandeStatut,
@@ -60,12 +63,12 @@ export async function reservedByCostumeForDates(
     if (excludeCommandeId && c.id === excludeCommandeId) return false;
     if (!c.date_debut || !c.date_fin) return false;
     if (!isReserving(c.statut)) return false;
-    // Hold costumes for wash/dry/reassemble after the rental end date.
+    // First-come lock: 4 days before début + rental + 4 days after fin.
     return datesOverlap(
       debut,
       fin,
-      c.date_debut,
-      reservationHoldEnd(c.date_fin),
+      reservationLockStart(c.date_debut),
+      reservationLockEnd(c.date_fin),
     );
   });
 

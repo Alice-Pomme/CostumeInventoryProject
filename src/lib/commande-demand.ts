@@ -5,7 +5,10 @@ import {
   consolidatePieceNeeds,
   datesOverlap,
 } from "@/lib/availability";
-import { reservationHoldEnd } from "@/lib/rental-dates";
+import {
+  reservationLockEnd,
+  reservationLockStart,
+} from "@/lib/rental-dates";
 import {
   COMMANDE_STATUTS_RESERVANT,
   type PieceBesoin,
@@ -76,8 +79,8 @@ export async function computeCommandePieceBesoins(
     return datesOverlap(
       input.dateDebut,
       input.dateFin,
-      c.date_debut,
-      reservationHoldEnd(c.date_fin),
+      reservationLockStart(c.date_debut),
+      reservationLockEnd(c.date_fin),
     );
   });
 

@@ -187,7 +187,7 @@ export async function GET(request: Request, context: Ctx) {
         warnings: lignesReady
           ? []
           : [
-              "Table commande_lignes absente — exécutez docs/sql/commande-lignes.sql.",
+              "Compatibilité: table lignes absente — disponibilité approximative.",
             ],
       },
       { headers: NO_STORE },

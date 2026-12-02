@@ -46,8 +46,15 @@ export function formatRentalRange(dates: RentalDates): string {
   return `${a} → ${b}`;
 }
 
-/** Days costumes stay unavailable after rental end (wash / dry / reassemble). */
-export const POST_RENTAL_HOLD_DAYS = 5;
+/**
+ * First-come lock buffer on each side of a rental.
+ * Unavailable window = (début − 4) … (fin + 4) inclusive
+ * (9 days for a single-day event).
+ */
+export const RESERVATION_BUFFER_DAYS = 4;
+
+/** @deprecated Use RESERVATION_BUFFER_DAYS — kept for call-site clarity. */
+export const POST_RENTAL_HOLD_DAYS = RESERVATION_BUFFER_DAYS;
 
 /** Add calendar days to an ISO date (YYYY-MM-DD), returning ISO. */
 export function addDaysIso(iso: string, days: number): string {
@@ -56,17 +63,33 @@ export function addDaysIso(iso: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Inclusive hold end = rental fin + POST_RENTAL_HOLD_DAYS. */
+/** Inclusive lock start = rental début − buffer (prep / first-come). */
+export function reservationLockStart(
+  dateDebut: string,
+  bufferDays: number = RESERVATION_BUFFER_DAYS,
+): string {
+  return addDaysIso(dateDebut, -bufferDays);
+}
+
+/** Inclusive lock end = rental fin + buffer (wash / dry / reassemble). */
+export function reservationLockEnd(
+  dateFin: string,
+  bufferDays: number = RESERVATION_BUFFER_DAYS,
+): string {
+  return addDaysIso(dateFin, bufferDays);
+}
+
+/** @deprecated Prefer reservationLockEnd. */
 export function reservationHoldEnd(
   dateFin: string,
-  holdDays: number = POST_RENTAL_HOLD_DAYS,
+  holdDays: number = RESERVATION_BUFFER_DAYS,
 ): string {
-  return addDaysIso(dateFin, holdDays);
+  return reservationLockEnd(dateFin, holdDays);
 }
 
 /**
  * Inclusive calendar days from debut→fin (YYYY-MM-DD), UTC noon anchors.
- * Used for admin calendar paint — never include post-rental hold days.
+ * Used for admin calendar paint — never include buffer days.
  */
 export function eachDateInclusive(debut: string, fin: string): string[] {
   if (!isIsoDate(debut) || !isIsoDate(fin) || fin < debut) return [];
@@ -80,7 +103,7 @@ export function eachDateInclusive(debut: string, fin: string): string[] {
   return out;
 }
 
-/** True when iso day falls inside rental début→fin (hold days excluded). */
+/** True when iso day falls inside rental début→fin (buffer days excluded). */
 export function isRentalCalendarDay(
   iso: string,
   debut: string | null | undefined,

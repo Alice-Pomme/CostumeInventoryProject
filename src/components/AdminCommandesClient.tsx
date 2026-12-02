@@ -306,8 +306,9 @@ export function AdminCommandesClient() {
             })}
           </div>
           <p className="mt-2 text-xs text-zinc-500">
-            Rouge = dates de location (début → fin inclus). Les 5 jours de
-            lavage / remise en état ne sont pas marqués sur ce calendrier.
+          Rouge = dates de location (début → fin inclus). Le verrouillage
+          ±4 jours (préparation / lavage) s’applique à la disponibilité, pas
+          à ce calendrier.
           </p>
         </section>
 
@@ -453,7 +454,7 @@ export function AdminCommandesClient() {
                   </div>
                 ) : null}
                 <Link
-                  href={`/commandes/${selectedId}`}
+                  href={`/admin/commandes/${selectedId}`}
                   className="inline-block text-sm underline"
                 >
                   Ouvrir la fiche commande

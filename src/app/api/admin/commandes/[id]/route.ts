@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
 import { loadCostumeLabels } from "@/lib/admin-costume-labels";
+import {
+  loadPiecesForCostumeQtys,
+  samplePiecesForCostume,
+  type OrderLinePiece,
+} from "@/lib/admin-order-line-pieces";
 import { resolveOrderMemberIds } from "@/lib/admin-order-resolve";
 import { isMissingColumnError } from "@/lib/costume-columns";
 import { coverFromPhotos, photoUrlsFromRow } from "@/lib/costume-photos";
@@ -77,6 +82,7 @@ export async function GET(request: Request, context: Ctx) {
             photo_url: costume?.photo_url ?? null,
             quantite: l.quantite,
             prix_location: l.prix_location,
+            pieces: samplePiecesForCostume(l.costume_id, l.quantite),
           };
         }),
       },
@@ -197,6 +203,13 @@ export async function GET(request: Request, context: Ctx) {
       });
     }
 
+    let piecesByCostume = new Map<string, OrderLinePiece[]>();
+    try {
+      piecesByCostume = await loadPiecesForCostumeQtys(supabase, qtyByCostume);
+    } catch {
+      piecesByCostume = new Map();
+    }
+
     const lines = [...qtyByCostume.entries()]
       .map(([costume_id, quantite]) => {
         const c = labels.get(costume_id);
@@ -206,6 +219,7 @@ export async function GET(request: Request, context: Ctx) {
           photo_url: c?.photo_url ?? null,
           quantite,
           prix_location: c?.prix_location ?? 225,
+          pieces: piecesByCostume.get(costume_id) ?? [],
         };
       })
       .sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
