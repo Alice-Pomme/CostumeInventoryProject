@@ -1,0 +1,157 @@
+import { NextResponse } from "next/server";
+import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
+import { summarizeAdminOrders, type AdminOrderRaw } from "@/lib/admin-orders";
+import { isMissingColumnError } from "@/lib/costume-columns";
+import { eachDateInclusive } from "@/lib/rental-dates";
+import {
+  classifySupabaseError,
+  messageForFailCode,
+} from "@/lib/supabase/classify-error";
+import { createServiceClient } from "@/lib/supabase/admin";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { COMMANDE_STATUTS_RESERVANT } from "@/types/database";
+
+export const dynamic = "force-dynamic";
+
+const NO_STORE = { "Cache-Control": "private, no-store" };
+
+function isReserving(statut: string): boolean {
+  return COMMANDE_STATUTS_RESERVANT.includes(
+    statut as (typeof COMMANDE_STATUTS_RESERVANT)[number],
+  );
+}
+
+/** Red calendar days = rental début→fin only (never +hold). */
+function rentalReservedDates(
+  orders: Array<{
+    statut: string;
+    date_debut: string | null;
+    date_fin: string | null;
+  }>,
+): string[] {
+  const reservedDates = new Set<string>();
+  for (const c of orders) {
+    if (!isReserving(c.statut) || !c.date_debut || !c.date_fin) continue;
+    for (const d of eachDateInclusive(c.date_debut, c.date_fin)) {
+      reservedDates.add(d);
+    }
+  }
+  return [...reservedDates].sort();
+}
+
+export async function GET(request: Request) {
+  const identity = await requireViewerOrResponse(request);
+  if (identity instanceof Response) {
+    return NextResponse.json(
+      { ok: false, message: "Connexion Cursor requise." },
+      { status: 401, headers: NO_STORE },
+    );
+  }
+
+  if (!hasSupabaseEnv()) {
+    const { SAMPLE_COMMANDES } = await import("@/lib/commande-sample");
+    const commandes = SAMPLE_COMMANDES.map((c) => ({
+      id: c.id,
+      client_nom: c.client_nom,
+      date_debut: c.date_debut,
+      date_fin: c.date_fin,
+      statut: c.statut,
+      costume_count: c.costume_count,
+      member_ids: [c.id],
+    }));
+    return NextResponse.json(
+      {
+        ok: true,
+        sample: true,
+        reserved_dates: rentalReservedDates(commandes),
+        commandes,
+        warnings: [
+          "Données d’exemple — liez Supabase pour les vraies commandes.",
+        ],
+      },
+      { headers: NO_STORE },
+    );
+  }
+
+  try {
+    const supabase = createServiceClient();
+    const { data: commandes, error } = await supabase
+      .from("commandes")
+      .select(
+        "id, client_nom, costume_id, quantite_costumes, date_debut, date_fin, statut",
+      )
+      .order("date_debut", { ascending: false });
+
+    if (error) {
+      const code = classifySupabaseError(error.message);
+      return NextResponse.json(
+        { ok: false, message: messageForFailCode(code) },
+        { status: 502, headers: NO_STORE },
+      );
+    }
+
+    const rows = (commandes ?? []) as AdminOrderRaw[];
+    const ids = rows.map((c) => c.id);
+    const lignesByCmd = new Map<
+      string,
+      { costume_id: string; quantite: number }[]
+    >();
+    let lignesReady = true;
+
+    if (ids.length) {
+      const lignesRes = await supabase
+        .from("commande_lignes")
+        .select("commande_id, costume_id, quantite")
+        .in("commande_id", ids);
+      if (lignesRes.error) {
+        const msg = lignesRes.error.message.toLowerCase();
+        if (
+          isMissingColumnError(lignesRes.error.message) ||
+          msg.includes("commande_lignes") ||
+          msg.includes("does not exist")
+        ) {
+          lignesReady = false;
+        } else {
+          const code = classifySupabaseError(lignesRes.error.message);
+          return NextResponse.json(
+            { ok: false, message: messageForFailCode(code) },
+            { status: 502, headers: NO_STORE },
+          );
+        }
+      } else {
+        for (const row of lignesRes.data ?? []) {
+          const list = lignesByCmd.get(row.commande_id) ?? [];
+          list.push({
+            costume_id: row.costume_id,
+            quantite: Number(row.quantite ?? 0),
+          });
+          lignesByCmd.set(row.commande_id, list);
+        }
+      }
+    }
+
+    const summary = summarizeAdminOrders(rows, lignesByCmd);
+
+    return NextResponse.json(
+      {
+        ok: true,
+        reserved_dates: rentalReservedDates(summary),
+        commandes: summary,
+        // Soft note only when the table is truly missing.
+        warnings: lignesReady
+          ? []
+          : [
+              "Compatibilité: table lignes absente — regroupement approximatif.",
+            ],
+      },
+      { headers: NO_STORE },
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Erreur admin.";
+    const code = classifySupabaseError(message);
+    return NextResponse.json(
+      { ok: false, message: messageForFailCode(code) },
+      { status: 502, headers: NO_STORE },
+    );
+  }
+}
