@@ -12,6 +12,7 @@ type Piece = {
   id: string;
   nom: string;
   categorie: string | null;
+  couleur: string | null;
   stock_total: number;
   notes: string | null;
   photo_url: string | null;
@@ -187,6 +188,13 @@ export function PieceDetailClient({ pieceId }: { pieceId: string }) {
               defaultValue={piece.categorie ?? ""}
             />
           </div>
+          <Field label="Couleur">
+            <TextInput
+              name="couleur"
+              defaultValue={piece.couleur ?? ""}
+              autoComplete="off"
+            />
+          </Field>
           <Field label="Stock total">
             <TextInput
               name="stock_total"
@@ -228,6 +236,10 @@ export function PieceDetailClient({ pieceId }: { pieceId: string }) {
           <div>
             <dt className="text-zinc-500">Catégorie</dt>
             <dd>{piece.categorie || "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-zinc-500">Couleur</dt>
+            <dd>{piece.couleur || "—"}</dd>
           </div>
           <div>
             <dt className="text-zinc-500">Stock total</dt>

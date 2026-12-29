@@ -7,6 +7,14 @@ import {
 import { createServiceClient } from "@/lib/supabase/admin";
 import { getSupabaseUrl, hasSupabaseEnv } from "@/lib/supabase/env";
 import { storeInventoryPhoto } from "@/lib/supabase/store-photo";
+import {
+  PIECE_SELECT_DETAIL,
+  PIECE_SELECT_DETAIL_BASE,
+  PIECE_SELECT_LIST,
+  PIECE_SELECT_LIST_BASE,
+  couleurFromRow,
+  isMissingCouleurError,
+} from "@/lib/piece-columns";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +24,7 @@ type PieceDto = {
   id: string;
   nom: string;
   categorie: string | null;
+  couleur: string | null;
   stock_total: number;
   notes: string | null;
   photo_url?: string | null;
@@ -45,6 +54,7 @@ function toPiece(row: Record<string, unknown>): PieceDto | null {
         : row.categorie == null
           ? null
           : String(row.categorie),
+    couleur: couleurFromRow(row),
     stock_total:
       typeof stockRaw === "number"
         ? stockRaw
@@ -103,10 +113,18 @@ export async function GET(request: Request) {
 
   try {
     const supabase = createServiceClient();
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("pieces")
-      .select("id, nom, categorie, stock_total, notes")
+      .select(PIECE_SELECT_LIST)
       .order("nom");
+    if (error && isMissingCouleurError(error.message)) {
+      const fallback = await supabase
+        .from("pieces")
+        .select(PIECE_SELECT_LIST_BASE)
+        .order("nom");
+      data = fallback.data as typeof data;
+      error = fallback.error;
+    }
 
     if (error) {
       const code = classifySupabaseError(error.message);
@@ -193,17 +211,28 @@ export async function POST(request: Request) {
     }
 
     const supabase = createServiceClient();
-    const { data, error } = await supabase
+    const couleur = emptyToNull(formData.get("couleur"));
+    const baseInsert = {
+      nom,
+      categorie: emptyToNull(formData.get("categorie")),
+      stock_total: Number(formData.get("stock_total") || 0),
+      notes: emptyToNull(formData.get("notes")),
+      photo_url: null as string | null,
+    };
+    let { data, error } = await supabase
       .from("pieces")
-      .insert({
-        nom,
-        categorie: emptyToNull(formData.get("categorie")),
-        stock_total: Number(formData.get("stock_total") || 0),
-        notes: emptyToNull(formData.get("notes")),
-        photo_url: null,
-      })
-      .select("id, nom, categorie, stock_total, notes, photo_url")
+      .insert({ ...baseInsert, couleur })
+      .select(PIECE_SELECT_DETAIL)
       .single();
+    if (error && isMissingCouleurError(error.message)) {
+      const fallback = await supabase
+        .from("pieces")
+        .insert(baseInsert)
+        .select(PIECE_SELECT_DETAIL_BASE)
+        .single();
+      data = fallback.data as typeof data;
+      error = fallback.error;
+    }
 
     if (error || !data) {
       const code = classifySupabaseError(error?.message);

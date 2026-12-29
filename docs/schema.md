@@ -19,6 +19,7 @@ costumes 1──* commandes
 | `id` | `uuid` PK | |
 | `nom` | `text` | Nom de la pièce |
 | `categorie` | `text` | Catégorie |
+| `couleur` | `text` | Couleur de la pièce |
 | `stock_total` | `int` | Quantité en stock |
 | `photo_url` | `text` | URL publique (bucket `photos-pieces`) |
 | `notes` | `text` | Notes libres |

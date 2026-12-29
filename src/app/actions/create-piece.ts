@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireViewer, unauthorizedMessage } from "@/lib/auth/require-viewer";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { isMissingCouleurError } from "@/lib/piece-columns";
 
 function emptyToNull(value: FormDataEntryValue | null): string | null {
   if (value == null) return null;
@@ -32,16 +33,27 @@ export async function createPieceForm(formData: FormData): Promise<void> {
   if (!nom) throw new Error("Le nom est obligatoire.");
 
   const supabase = createServiceClient();
-  const { data, error } = await supabase
+  const baseInsert = {
+    nom,
+    categorie: emptyToNull(formData.get("categorie")),
+    stock_total: Number(formData.get("stock_total") || 0),
+    notes: emptyToNull(formData.get("notes")),
+  };
+  let { data, error } = await supabase
     .from("pieces")
     .insert({
-      nom,
-      categorie: emptyToNull(formData.get("categorie")),
-      stock_total: Number(formData.get("stock_total") || 0),
-      notes: emptyToNull(formData.get("notes")),
+      ...baseInsert,
+      couleur: emptyToNull(formData.get("couleur")),
     })
     .select("id")
     .single();
+  if (error && isMissingCouleurError(error.message)) {
+    ({ data, error } = await supabase
+      .from("pieces")
+      .insert(baseInsert)
+      .select("id")
+      .single());
+  }
 
   if (error || !data) {
     throw new Error("Échec de l’enregistrement. Vérifiez Supabase.");

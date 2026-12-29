@@ -7,6 +7,12 @@ import {
 import { createServiceClient } from "@/lib/supabase/admin";
 import { getSupabaseUrl, hasSupabaseEnv } from "@/lib/supabase/env";
 import { PHOTOS_PIECES_BUCKET } from "@/types/database";
+import {
+  PIECE_SELECT_DETAIL,
+  PIECE_SELECT_DETAIL_BASE,
+  couleurFromRow,
+  isMissingCouleurError,
+} from "@/lib/piece-columns";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +30,7 @@ type PieceDto = {
   id: string;
   nom: string;
   categorie: string | null;
+  couleur: string | null;
   stock_total: number;
   notes: string | null;
   photo_url: string | null;
@@ -59,6 +66,7 @@ function toPiece(row: Record<string, unknown>): PieceDto | null {
         : row.categorie == null
           ? null
           : String(row.categorie),
+    couleur: couleurFromRow(row),
     stock_total:
       typeof stockRaw === "number"
         ? stockRaw
@@ -192,11 +200,20 @@ export async function GET(request: Request, context: Ctx) {
   const { id } = await context.params;
   try {
     const supabase = createServiceClient();
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("pieces")
-      .select("id, nom, categorie, stock_total, photo_url, notes")
+      .select(PIECE_SELECT_DETAIL)
       .eq("id", id)
       .maybeSingle();
+    if (error && isMissingCouleurError(error.message)) {
+      const fallback = await supabase
+        .from("pieces")
+        .select(PIECE_SELECT_DETAIL_BASE)
+        .eq("id", id)
+        .maybeSingle();
+      data = fallback.data as typeof data;
+      error = fallback.error;
+    }
 
     if (error) {
       const code = classifySupabaseError(error.message);
@@ -262,15 +279,19 @@ export async function PATCH(request: Request, context: Ctx) {
     }
 
     const supabase = createServiceClient();
-    const { error } = await supabase
+    const patch = {
+      nom,
+      categorie: emptyToNull(formData.get("categorie")),
+      stock_total: Number(formData.get("stock_total") || 0),
+      notes: emptyToNull(formData.get("notes")),
+    };
+    let { error } = await supabase
       .from("pieces")
-      .update({
-        nom,
-        categorie: emptyToNull(formData.get("categorie")),
-        stock_total: Number(formData.get("stock_total") || 0),
-        notes: emptyToNull(formData.get("notes")),
-      })
+      .update({ ...patch, couleur: emptyToNull(formData.get("couleur")) })
       .eq("id", id);
+    if (error && isMissingCouleurError(error.message)) {
+      ({ error } = await supabase.from("pieces").update(patch).eq("id", id));
+    }
 
     if (error) {
       const code = classifySupabaseError(error.message);

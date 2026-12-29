@@ -14,7 +14,7 @@ export default function PiecesPage() {
       <AppNav />
       <PageShell
         title="Pièces"
-        description="Inventaire des pièces : nom, catégorie, stock, photo et notes."
+        description="Inventaire des pièces : nom, catégorie, couleur, stock, photo et notes."
       >
         <PiecesClient />
       </PageShell>
