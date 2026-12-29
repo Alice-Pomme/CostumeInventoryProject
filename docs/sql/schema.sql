@@ -11,12 +11,16 @@ create table if not exists public.pieces (
   id uuid primary key default gen_random_uuid(),
   nom text not null,
   categorie text,
+  couleur text,
   stock_total integer default 0,
   photo_url text,
   notes text,
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
+
+alter table public.pieces
+  add column if not exists couleur text;
 
 alter table public.pieces enable row level security;
 

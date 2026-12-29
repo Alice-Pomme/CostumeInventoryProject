@@ -10,6 +10,11 @@ import { friendlyDbError } from "@/lib/db-errors";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { PHOTOS_PIECES_BUCKET } from "@/types/database";
+import {
+  PIECE_SELECT_DETAIL,
+  PIECE_SELECT_DETAIL_BASE,
+  isMissingCouleurError,
+} from "@/lib/piece-columns";
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const MAX_PHOTOS_PER_PIECE = 8;
@@ -24,6 +29,7 @@ export type CreatedPiece = {
   id: string;
   nom: string;
   categorie: string | null;
+  couleur: string | null;
   stock_total: number | null;
   photo_url: string | null;
   notes: string | null;
@@ -170,20 +176,26 @@ export async function createPiece(
     }
 
     const categorie = emptyToNull(formData.get("categorie"));
+    const couleur = emptyToNull(formData.get("couleur"));
     const stock_total = Number(formData.get("stock_total") || 0);
     const notes = emptyToNull(formData.get("notes"));
 
     const supabase = createServiceClient();
-    const { data, error } = await supabase
+    const baseInsert = { nom, categorie, stock_total, notes };
+    let { data, error } = await supabase
       .from("pieces")
-      .insert({
-        nom,
-        categorie,
-        stock_total,
-        notes,
-      })
-      .select("id, nom, categorie, stock_total, photo_url, notes")
+      .insert({ ...baseInsert, couleur })
+      .select(PIECE_SELECT_DETAIL)
       .single();
+    if (error && isMissingCouleurError(error.message)) {
+      const fallback = await supabase
+        .from("pieces")
+        .insert(baseInsert)
+        .select(PIECE_SELECT_DETAIL_BASE)
+        .single();
+      data = fallback.data as typeof data;
+      error = fallback.error;
+    }
 
     if (error || !data) {
       return {
@@ -211,6 +223,8 @@ export async function createPiece(
       nom: String(data.nom ?? nom),
       categorie:
         typeof data.categorie === "string" ? data.categorie : categorie,
+      couleur:
+        typeof data.couleur === "string" ? data.couleur : couleur,
       stock_total:
         typeof data.stock_total === "number" ? data.stock_total : stock_total,
       photo_url,
@@ -238,15 +252,22 @@ export async function updatePiece(
     if (!nom) return { error: "Le nom est obligatoire." };
 
     const supabase = createServiceClient();
-    const { error } = await supabase
+    const patch = {
+      nom,
+      categorie: emptyToNull(formData.get("categorie")),
+      stock_total: Number(formData.get("stock_total") || 0),
+      notes: emptyToNull(formData.get("notes")),
+    };
+    let { error } = await supabase
       .from("pieces")
-      .update({
-        nom,
-        categorie: emptyToNull(formData.get("categorie")),
-        stock_total: Number(formData.get("stock_total") || 0),
-        notes: emptyToNull(formData.get("notes")),
-      })
+      .update({ ...patch, couleur: emptyToNull(formData.get("couleur")) })
       .eq("id", pieceId);
+    if (error && isMissingCouleurError(error.message)) {
+      ({ error } = await supabase
+        .from("pieces")
+        .update(patch)
+        .eq("id", pieceId));
+    }
 
     if (error) {
       return { error: friendlyDbError(error.message) };

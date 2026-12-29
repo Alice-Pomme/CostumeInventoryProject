@@ -7,6 +7,7 @@ create table if not exists public.pieces (
   id uuid primary key default gen_random_uuid(),
   nom text not null,
   categorie text,
+  couleur text,
   stock_total integer default 0,
   photo_url text,
   notes text,

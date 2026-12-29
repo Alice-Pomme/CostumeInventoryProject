@@ -16,6 +16,7 @@ type Piece = {
   id: string;
   nom: string;
   categorie: string | null;
+  couleur: string | null;
   stock_total: number | null;
   photo_url: string | null;
   notes: string | null;
@@ -98,6 +99,13 @@ export function PieceEditForm({
               defaultValue={piece.categorie ?? ""}
             />
           </div>
+          <Field label="Couleur">
+            <TextInput
+              name="couleur"
+              defaultValue={piece.couleur ?? ""}
+              autoComplete="off"
+            />
+          </Field>
           <Field label="Stock total">
             <TextInput
               name="stock_total"

@@ -49,6 +49,7 @@ export interface Database {
           id: string;
           nom: string;
           categorie: string | null;
+          couleur: string | null;
           stock_total: number | null;
           photo_url: string | null;
           notes: string | null;
@@ -59,6 +60,7 @@ export interface Database {
           id?: string;
           nom: string;
           categorie?: string | null;
+          couleur?: string | null;
           stock_total?: number | null;
           photo_url?: string | null;
           notes?: string | null;
@@ -69,6 +71,7 @@ export interface Database {
           id?: string;
           nom?: string;
           categorie?: string | null;
+          couleur?: string | null;
           stock_total?: number | null;
           photo_url?: string | null;
           notes?: string | null;

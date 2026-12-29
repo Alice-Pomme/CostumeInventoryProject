@@ -11,6 +11,7 @@ type PieceRow = {
   id: string;
   nom: string;
   categorie: string | null;
+  couleur: string | null;
   stock_total: number;
   notes: string | null;
 };
@@ -162,6 +163,13 @@ export function PiecesClient() {
             </span>
             <CategorieCombobox options={categories} placeholder="Ex. Haut" />
           </div>
+          <Field label="Couleur">
+            <TextInput
+              name="couleur"
+              placeholder="Ex. bleu pâle"
+              autoComplete="off"
+            />
+          </Field>
           <Field label="Stock total">
             <TextInput
               name="stock_total"
@@ -221,6 +229,7 @@ export function PiecesClient() {
                   </p>
                   <p className="text-sm text-zinc-500">
                     {piece.categorie || "Sans catégorie"}
+                    {piece.couleur ? ` · ${piece.couleur}` : ""}
                     {` · stock ${piece.stock_total}`}
                     {piece.notes ? ` · ${piece.notes.slice(0, 80)}` : ""}
                   </p>

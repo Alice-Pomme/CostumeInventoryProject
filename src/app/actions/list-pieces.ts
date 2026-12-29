@@ -11,11 +11,18 @@ import {
 } from "@/lib/supabase/classify-error";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import {
+  PIECE_SELECT_LIST,
+  PIECE_SELECT_LIST_BASE,
+  couleurFromRow,
+  isMissingCouleurError,
+} from "@/lib/piece-columns";
 
 export type PieceListItem = {
   id: string;
   nom: string;
   categorie: string | null;
+  couleur: string | null;
   stock_total: number;
   notes: string | null;
 };
@@ -41,6 +48,7 @@ function toPiece(row: Record<string, unknown>): PieceListItem | null {
         : row.categorie == null
           ? null
           : String(row.categorie),
+    couleur: couleurFromRow(row),
     stock_total:
       typeof stockRaw === "number"
         ? stockRaw
@@ -86,10 +94,18 @@ export async function listPieces(): Promise<ListPiecesResult> {
 
   try {
     const supabase = createServiceClient();
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("pieces")
-      .select("id, nom, categorie, stock_total, notes")
+      .select(PIECE_SELECT_LIST)
       .order("nom");
+    if (error && isMissingCouleurError(error.message)) {
+      const fallback = await supabase
+        .from("pieces")
+        .select(PIECE_SELECT_LIST_BASE)
+        .order("nom");
+      data = fallback.data as typeof data;
+      error = fallback.error;
+    }
 
     if (error) {
       const code = classifySupabaseError(error.message);
