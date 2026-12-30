@@ -281,6 +281,19 @@ export function CommandePanierClient({
                         <Button
                           type="button"
                           variant="secondary"
+                          className="h-10 shrink-0 px-3"
+                          disabled={max <= 0 || line.quantite >= max}
+                          onClick={() => {
+                            setPanierLineQty(line.costumeId, max, max);
+                            refresh();
+                          }}
+                          aria-label="Quantité maximale disponible"
+                        >
+                          Max
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
                           className={`${qtyBtnClass} text-red-600`}
                           onClick={() => {
                             setPanierLineQty(line.costumeId, 0, max);

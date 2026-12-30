@@ -1,10 +1,10 @@
 /** Piece selects that tolerate a missing `couleur` column. */
 
 export const PIECE_SELECT_LIST =
-  "id, nom, categorie, couleur, stock_total, notes";
+  "id, nom, categorie, couleur, stock_total, photo_url, notes";
 
 export const PIECE_SELECT_LIST_BASE =
-  "id, nom, categorie, stock_total, notes";
+  "id, nom, categorie, stock_total, photo_url, notes";
 
 export const PIECE_SELECT_DETAIL =
   "id, nom, categorie, couleur, stock_total, photo_url, notes";

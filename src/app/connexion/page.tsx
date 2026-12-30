@@ -8,8 +8,8 @@ export default function ConnexionPage() {
     <>
       <AppNav />
       <PageShell
-        title="Connexion gestionnaire"
-        description="Réservée aux gestionnaires. Les clients n’ont pas de compte."
+        title="Connexion"
+        description="Entrez votre courriel et votre mot de passe."
       >
         <Suspense fallback={<p className="text-sm text-zinc-500">Chargement…</p>}>
           <ConnexionForm />

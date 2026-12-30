@@ -103,7 +103,14 @@ export function AppNav() {
                 Déconnexion
               </button>
             </form>
-          ) : null}
+          ) : (
+            <Link
+              href="/connexion"
+              className="rounded-md px-3 py-1.5 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
+            >
+              Connexion
+            </Link>
+          )}
         </nav>
       </div>
     </header>

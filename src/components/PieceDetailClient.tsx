@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CategorieCombobox } from "@/components/CategorieCombobox";
 import { PhotoDropzone } from "@/components/PhotoDropzone";
+import { SafeImage } from "@/components/SafeImage";
 import { Button, Field, PageShell, TextArea, TextInput } from "@/components/ui";
 import { safeImageSrc } from "@/lib/safe-image-url";
 
@@ -232,39 +233,39 @@ export function PieceDetailClient({ pieceId }: { pieceId: string }) {
           </div>
         </form>
       ) : (
-        <dl className="grid gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-zinc-500">Catégorie</dt>
-            <dd>{piece.categorie || "—"}</dd>
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+          <div className="shrink-0">
+            <p className="mb-2 text-sm text-zinc-500">Photo</p>
+            <SafeImage
+              src={piece.photo_url}
+              alt=""
+              className="max-h-64 w-full max-w-xs rounded-md object-contain sm:w-48"
+              fallback={
+                <div className="flex h-40 w-full max-w-xs items-center justify-center rounded-md bg-zinc-100 text-sm text-zinc-400 sm:w-48 dark:bg-zinc-900">
+                  Aucune photo
+                </div>
+              }
+            />
           </div>
-          <div>
-            <dt className="text-zinc-500">Couleur</dt>
-            <dd>{piece.couleur || "—"}</dd>
-          </div>
-          <div>
-            <dt className="text-zinc-500">Stock total</dt>
-            <dd>{piece.stock_total}</dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-zinc-500">Notes</dt>
-            <dd>{piece.notes || "—"}</dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="mb-2 text-zinc-500">Photo</dt>
-            <dd>
-              {safeImageSrc(piece.photo_url) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={safeImageSrc(piece.photo_url)!}
-                  alt=""
-                  className="max-h-48 rounded-md object-contain"
-                />
-              ) : (
-                "—"
-              )}
-            </dd>
-          </div>
-        </dl>
+          <dl className="grid min-w-0 flex-1 gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-zinc-500">Catégorie</dt>
+              <dd>{piece.categorie || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-zinc-500">Couleur</dt>
+              <dd>{piece.couleur || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-zinc-500">Stock total</dt>
+              <dd>{piece.stock_total}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-zinc-500">Notes</dt>
+              <dd>{piece.notes || "—"}</dd>
+            </div>
+          </dl>
+        </div>
       )}
     </PageShell>
   );
