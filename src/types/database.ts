@@ -12,6 +12,7 @@ export type Json =
   | Json[];
 
 export type CommandeStatut =
+  | "en_attente"
   | "brouillon"
   | "confirmee"
   | "en_cours"
@@ -19,6 +20,7 @@ export type CommandeStatut =
   | "annulee";
 
 export const COMMANDE_STATUTS: CommandeStatut[] = [
+  "en_attente",
   "brouillon",
   "confirmee",
   "en_cours",
@@ -27,6 +29,7 @@ export const COMMANDE_STATUTS: CommandeStatut[] = [
 ];
 
 export const COMMANDE_STATUT_LABELS: Record<CommandeStatut, string> = {
+  en_attente: "En attente",
   brouillon: "Brouillon",
   confirmee: "Confirmée",
   en_cours: "En cours",
@@ -36,6 +39,7 @@ export const COMMANDE_STATUT_LABELS: Record<CommandeStatut, string> = {
 
 /** Statuses that reserve stock against overlapping rentals. */
 export const COMMANDE_STATUTS_RESERVANT: CommandeStatut[] = [
+  "en_attente",
   "brouillon",
   "confirmee",
   "en_cours",
@@ -183,6 +187,7 @@ export interface Database {
           client_adresse: string | null;
           client_email: string | null;
           client_telephone: string | null;
+          numero_demande: string | null;
           costume_id: string | null;
           quantite_costumes: number | null;
           date_debut: string | null;
@@ -197,6 +202,7 @@ export interface Database {
           client_adresse?: string | null;
           client_email?: string | null;
           client_telephone?: string | null;
+          numero_demande?: string | null;
           costume_id?: string | null;
           quantite_costumes?: number | null;
           date_debut?: string | null;
@@ -211,6 +217,7 @@ export interface Database {
           client_adresse?: string | null;
           client_email?: string | null;
           client_telephone?: string | null;
+          numero_demande?: string | null;
           costume_id?: string | null;
           quantite_costumes?: number | null;
           date_debut?: string | null;
@@ -228,6 +235,57 @@ export interface Database {
             referencedColumns: ["id"];
           },
         ];
+      };
+      gestionnaires: {
+        Row: {
+          user_id: string;
+          email: string;
+          role: string;
+          created_at: string | null;
+        };
+        Insert: {
+          user_id: string;
+          email: string;
+          role: string;
+          created_at?: string | null;
+        };
+        Update: {
+          user_id?: string;
+          email?: string;
+          role?: string;
+          created_at?: string | null;
+        };
+        Relationships: [];
+      };
+      invitations_employes: {
+        Row: {
+          id: string;
+          email: string;
+          invited_by: string | null;
+          token_hash: string;
+          statut: string;
+          created_at: string | null;
+          expires_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          email: string;
+          invited_by?: string | null;
+          token_hash: string;
+          statut?: string;
+          created_at?: string | null;
+          expires_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          email?: string;
+          invited_by?: string | null;
+          token_hash?: string;
+          statut?: string;
+          created_at?: string | null;
+          expires_at?: string | null;
+        };
+        Relationships: [];
       };
       commande_lignes: {
         Row: {

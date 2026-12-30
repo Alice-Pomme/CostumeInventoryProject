@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { IdentityError, requireViewer } from "@/lib/auth/require-viewer";
+import { requireManager } from "@/lib/auth/manager";
 import {
   classifySupabaseError,
   messageForFailCode,
@@ -35,20 +35,16 @@ export function supabaseHostLabel(): string | null {
 /**
  * Open a service-role client after verifying the Cursor viewer.
  * Does NOT call connection() — that bailout was being swallowed and broke /pieces.
- * requireViewer() reads headers(), which already opts the route into dynamic rendering.
+ * requireManager() reads cookies, which already opts the route into dynamic rendering.
  */
 export async function getSupabaseOrNull(): Promise<SupabaseClient<Database> | null> {
   if (!hasSupabaseEnv()) return null;
   try {
-    await requireViewer();
+    await requireManager();
     return createServiceClient();
   } catch (err) {
     if (isNextControlError(err)) throw err;
-    if (err instanceof IdentityError) {
-      console.error("Viewer required before Supabase access:", err.reason);
-      return null;
-    }
-    console.error("Supabase client init failed:", err);
+    console.error("Manager required before inventory access");
     return null;
   }
 }
@@ -81,7 +77,7 @@ export async function loadTableRows<T>(
     return {
       rows: [],
       errorMessage:
-        "Impossible de vérifier la session Cursor pour lire Supabase. Rouvrez l’app depuis Cursor, ou rechargez la page.",
+        "Connexion gestionnaire requise pour lire l’inventaire.",
       host,
       configured: true,
     };

@@ -3,6 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { friendlyDbError } from "@/lib/db-errors";
+import { demandeNumeroFromId } from "@/lib/demande-numero";
+import {
+  notifyDemandeApprouvee,
+  notifyDemandeRefusee,
+} from "@/lib/mail-hooks";
 import { createClient } from "@/lib/supabase/server";
 import { computeCommandePieceBesoins } from "@/lib/commande-demand";
 import type { CommandeStatut, PieceBesoin } from "@/types/database";
@@ -77,6 +82,12 @@ export async function updateCommande(commandeId: string, formData: FormData) {
     throw new Error("La date de fin doit être après le début.");
   }
 
+  const previous = await supabase
+    .from("commandes")
+    .select("statut, client_email, numero_demande, created_at")
+    .eq("id", commandeId)
+    .maybeSingle();
+
   const { error } = await supabase
     .from("commandes")
     .update({
@@ -90,6 +101,23 @@ export async function updateCommande(commandeId: string, formData: FormData) {
     .eq("id", commandeId);
 
   if (error) throw new Error(friendlyDbError(error.message));
+
+  const prevStatut = previous.data?.statut ?? null;
+  const email =
+    previous.data && "client_email" in previous.data
+      ? String(previous.data.client_email ?? "")
+      : "";
+  const numero =
+    previous.data && "numero_demande" in previous.data && previous.data.numero_demande
+      ? String(previous.data.numero_demande)
+      : demandeNumeroFromId(commandeId, previous.data?.created_at ?? null);
+  if (email && prevStatut !== statut) {
+    if (statut === "confirmee") {
+      await notifyDemandeApprouvee({ numero, email });
+    } else if (statut === "annulee") {
+      await notifyDemandeRefusee({ numero, email });
+    }
+  }
   revalidatePath("/commandes");
   revalidatePath(`/commandes/${commandeId}`);
 }

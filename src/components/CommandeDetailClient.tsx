@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Minus, Plus, ShoppingCart } from "lucide-react";
+import { AgeBadges } from "@/components/AgeBadges";
 import { CommandeDateLock } from "@/components/CommandeDateLock";
 import { CommandeDatesBanner } from "@/components/CommandeDatesBanner";
 import { CostumePhotoGallery } from "@/components/CostumePhotoGallery";
 import {
-  formatTailles,
-  formatTranchesAge,
-} from "@/components/CostumeSizeFields";
-import { DEFAULT_PRIX_LOCATION, formatPrix } from "@/lib/costume-size";
+  DEFAULT_PRIX_LOCATION,
+  formatPrix,
+  formatTaillesClient,
+} from "@/lib/costume-size";
 import { SafeImage } from "@/components/SafeImage";
 import { Button, PageShell } from "@/components/ui";
 import {
@@ -35,7 +36,7 @@ type PieceLink = {
     nom: string;
     categorie: string | null;
     photo_url: string | null;
-    stock_total: number | null;
+    notes: string | null;
   } | null;
 };
 
@@ -156,6 +157,8 @@ export function CommandeDetailClient({
         photo_url: costume.photo_url,
         quantite: qty,
         prix_location: costume.prix_location ?? DEFAULT_PRIX_LOCATION,
+        tranches_age: costume.tranches_age,
+        tranche_age: costume.tranche_age,
       },
       max,
     );
@@ -178,7 +181,7 @@ export function CommandeDetailClient({
           <Link href="/commande/panier">
             <Button type="button" variant="secondary" className="gap-2">
               <ShoppingCart className="h-4 w-4" />
-              Panier{cartCount > 0 ? ` (${cartCount})` : ""}
+              Panier ({cartCount})
             </Button>
           </Link>
         </div>
@@ -199,37 +202,22 @@ export function CommandeDetailClient({
       ) : (
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
           <div className="space-y-8">
-            <CostumePhotoGallery
-              urls={urls}
-              coverUrl={costume.photo_url}
-              size="lg"
-            />
+            <div className="space-y-3">
+              <AgeBadges
+                tranches={costume.tranches_age}
+                single={costume.tranche_age}
+                size="lg"
+              />
+              <CostumePhotoGallery
+                urls={urls}
+                coverUrl={costume.photo_url}
+                size="lg"
+                fit="contain"
+              />
+            </div>
 
             <div className="space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
-              {formatTranchesAge(
-                costume.tranches_age?.length
-                  ? costume.tranches_age
-                  : costume.tranche_age,
-              ) ? (
-                <p>
-                  <span className="font-medium text-zinc-900 dark:text-zinc-50">
-                    Tranches d’âge :{" "}
-                  </span>
-                  {formatTranchesAge(
-                    costume.tranches_age?.length
-                      ? costume.tranches_age
-                      : costume.tranche_age,
-                  )}
-                </p>
-              ) : null}
-              {formatTailles(costume.tailles) ? (
-                <p>
-                  <span className="font-medium text-zinc-900 dark:text-zinc-50">
-                    Tailles :{" "}
-                  </span>
-                  {formatTailles(costume.tailles)}
-                </p>
-              ) : null}
+              <p>{formatTaillesClient(costume.tailles)}</p>
               <p>
                 <span className="font-medium text-zinc-900 dark:text-zinc-50">
                   Prix :{" "}
@@ -285,10 +273,10 @@ export function CommandeDetailClient({
                       >
                         <SafeImage
                           src={p?.photo_url}
-                          className="h-14 w-14 shrink-0 rounded object-cover"
+                          className="h-20 w-16 shrink-0 rounded object-contain bg-zinc-50 dark:bg-zinc-900"
                           fallback={
-                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded bg-zinc-100 text-[10px] text-zinc-400 dark:bg-zinc-900">
-                              Photo
+                            <div className="flex h-20 w-16 shrink-0 items-center justify-center rounded bg-zinc-100 text-[10px] text-zinc-400 dark:bg-zinc-900">
+                              Aucune photo
                             </div>
                           }
                         />
@@ -299,17 +287,19 @@ export function CommandeDetailClient({
                           <p className="text-xs text-zinc-500">
                             {[
                               p?.categorie,
-                              `× ${link.quantite_par_costume ?? 1}`,
-                              p?.stock_total != null
-                                ? `stock ${p.stock_total}`
-                                : null,
+                              `Quantité : ${link.quantite_par_costume ?? 1}`,
                             ]
                               .filter(Boolean)
                               .join(" · ")}
                           </p>
+                          {p?.notes ? (
+                            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                              {p.notes}
+                            </p>
+                          ) : null}
                           {link.notes ? (
                             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                              {link.notes}
+                              Habillage : {link.notes}
                             </p>
                           ) : null}
                         </div>

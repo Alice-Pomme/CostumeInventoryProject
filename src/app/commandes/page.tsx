@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import { PageShell } from "@/components/ui";
+import { requireManagerPage } from "@/lib/auth/manager";
 import { loadTableRows } from "@/lib/supabase/load";
 import {
   COMMANDE_STATUT_LABELS,
@@ -12,6 +13,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function CommandesPage() {
+  await requireManagerPage("/commandes");
   const { rows, errorMessage } = await loadTableRows<CommandeWithCostume>(
     async (supabase) => {
       const result = await supabase

@@ -2,11 +2,13 @@ import Link from "next/link";
 import { CommandeForm } from "@/components/CommandeForm";
 import { AppNav } from "@/components/AppNav";
 import { PageShell } from "@/components/ui";
+import { requireManagerPage } from "@/lib/auth/manager";
 import { loadTableRows } from "@/lib/supabase/load";
 
 export const dynamic = "force-dynamic";
 
 export default async function NouvelleCommandePage() {
+  await requireManagerPage("/commandes/nouvelle");
   const { rows: costumes } = await loadTableRows<{
     id: string;
     nom: string;

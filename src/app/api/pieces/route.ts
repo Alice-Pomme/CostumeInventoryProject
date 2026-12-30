@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
+import { requireManagerOrResponse } from "@/lib/auth/manager";
 import {
   classifySupabaseError,
   messageForFailCode,
@@ -84,14 +84,14 @@ function emptyToNull(value: FormDataEntryValue | null): string | null {
 
 /** JSON list — identity comes from the web Request (gate-injected). */
 export async function GET(request: Request) {
-  const identity = await requireViewerOrResponse(request);
+  const identity = await requireManagerOrResponse(request);
   if (identity instanceof Response) {
     return NextResponse.json(
       {
         ok: false,
         pieces: [] as PieceDto[],
         error: "unauthorized",
-        message: "Connexion Cursor requise. Rouvrez l’app depuis Cursor.",
+        message: "Connexion gestionnaire requise. Rouvrez l’app depuis Cursor.",
         host: hostLabel(),
       },
       { status: 401, headers: NO_STORE },
@@ -181,10 +181,10 @@ export async function GET(request: Request) {
 
 /** Create a piece — same Request identity path as GET. */
 export async function POST(request: Request) {
-  const identity = await requireViewerOrResponse(request);
+  const identity = await requireManagerOrResponse(request);
   if (identity instanceof Response) {
     return NextResponse.json(
-      { ok: false, error: "unauthorized", message: "Connexion Cursor requise." },
+      { ok: false, error: "unauthorized", message: "Connexion gestionnaire requise." },
       { status: 401, headers: NO_STORE },
     );
   }

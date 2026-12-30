@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { PHOTOS_PIECES_BUCKET } from "@/types/database";
@@ -24,11 +23,6 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
 ) {
-  const identity = await requireViewerOrResponse(request);
-  if (identity instanceof Response) {
-    return new NextResponse(null, { status: identity.status, headers: NO_STORE });
-  }
-
   if (!hasSupabaseEnv()) {
     return new NextResponse(null, { status: 503, headers: NO_STORE });
   }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
+import { requireManagerOrResponse } from "@/lib/auth/manager";
 import { loadCostumeLabels } from "@/lib/admin-costume-labels";
 import {
   loadPiecesForCostumeQtys,
@@ -36,10 +36,10 @@ function isLignesMissingError(message: string | null | undefined): boolean {
 }
 
 export async function GET(request: Request, context: Ctx) {
-  const identity = await requireViewerOrResponse(request);
+  const identity = await requireManagerOrResponse(request);
   if (identity instanceof Response) {
     return NextResponse.json(
-      { ok: false, message: "Connexion Cursor requise." },
+      { ok: false, message: "Connexion gestionnaire requise." },
       { status: 401, headers: NO_STORE },
     );
   }

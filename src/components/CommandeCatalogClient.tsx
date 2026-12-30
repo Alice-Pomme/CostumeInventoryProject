@@ -1,21 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ShoppingCart } from "lucide-react";
+import { AgeBadges } from "@/components/AgeBadges";
 import { CommandeDateLock } from "@/components/CommandeDateLock";
 import { CommandeDatesBanner } from "@/components/CommandeDatesBanner";
-import {
-  formatTailles,
-  formatTranchesAge,
-} from "@/components/CostumeSizeFields";
-import { formatPrix } from "@/lib/costume-size";
+import { formatPrix, formatTaillesClient, tranchesAgeFromRow } from "@/lib/costume-size";
 import {
   groupCostumesByCategory,
   matchesCostumeSearch,
 } from "@/lib/costume-groups";
 import { SafeImage } from "@/components/SafeImage";
-import { Button, PageShell, TextInput } from "@/components/ui";
+import { Button, PageShell, Select, TextInput } from "@/components/ui";
 import {
   panierCount,
   readPanier,
@@ -42,6 +39,13 @@ type CatalogItem = {
   disponible: number;
 };
 
+const AGE_FILTERS = [
+  { value: "", label: "Tous les âges" },
+  { value: "enfant", label: "Enfants" },
+  { value: "adolescent", label: "Ados" },
+  { value: "adulte", label: "Adultes" },
+] as const;
+
 function readDatesFromCookie(): RentalDates | null {
   if (typeof document === "undefined") return null;
   const match = document.cookie
@@ -66,6 +70,9 @@ export function CommandeCatalogClient({
   const [error, setError] = useState<string | null>(null);
   const [panier, setPanier] = useState<PanierState | null>(null);
   const [search, setSearch] = useState("");
+  const [theme, setTheme] = useState("");
+  const [age, setAge] = useState("");
+  const [availableOnly, setAvailableOnly] = useState(false);
 
   const refreshPanier = useCallback(() => {
     setPanier(readPanier());
@@ -119,23 +126,44 @@ export function CommandeCatalogClient({
     };
   }, [refreshPanier]);
 
+  const themes = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of items) {
+      const value = (item.theme ?? "").trim();
+      if (value) set.add(value);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" }));
+  }, [items]);
+
   if (!dates) {
     return <CommandeDateLock onLocked={setDates} />;
   }
 
   const count = panierCount(panier);
-  const filtered = items.filter((c) => matchesCostumeSearch(c, search));
+  const filtered = items.filter((c) => {
+    if (!matchesCostumeSearch(c, search)) return false;
+    if (theme && (c.theme ?? "").trim() !== theme) return false;
+    if (age) {
+      const ages = tranchesAgeFromRow({
+        tranches_age: c.tranches_age,
+        tranche_age: c.tranche_age,
+      });
+      if (!ages.includes(age)) return false;
+    }
+    if (availableOnly && c.disponible <= 0) return false;
+    return true;
+  });
   const grouped = groupCostumesByCategory(filtered);
 
   return (
     <PageShell
-      title="Commander"
+      title="Catalogue"
       description="Choisissez vos costumes pour la période sélectionnée."
       actions={
         <Link href="/commande/panier">
           <Button type="button" variant="secondary" className="gap-2">
             <ShoppingCart className="h-4 w-4" aria-hidden />
-            Panier{count > 0 ? ` (${count})` : ""}
+            Panier ({count})
           </Button>
         </Link>
       }
@@ -147,7 +175,7 @@ export function CommandeCatalogClient({
         }}
       />
 
-      <div className="mb-6">
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="sr-only" htmlFor="commande-search">
           Rechercher des costumes
         </label>
@@ -158,6 +186,37 @@ export function CommandeCatalogClient({
           placeholder="Rechercher un costume…"
           autoComplete="off"
         />
+        <Select
+          aria-label="Filtrer par thème"
+          value={theme}
+          onChange={(e) => setTheme(e.target.value)}
+        >
+          <option value="">Tous les thèmes</option>
+          {themes.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Filtrer par âge"
+          value={age}
+          onChange={(e) => setAge(e.target.value)}
+        >
+          {AGE_FILTERS.map((option) => (
+            <option key={option.value || "all"} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+        <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+          <input
+            type="checkbox"
+            checked={availableOnly}
+            onChange={(e) => setAvailableOnly(e.target.checked)}
+          />
+          Disponibles seulement
+        </label>
       </div>
 
       {warnings.map((w) => (
@@ -178,15 +237,10 @@ export function CommandeCatalogClient({
       {loading ? (
         <p className="text-sm text-zinc-500">Chargement du catalogue…</p>
       ) : !items.length ? (
-        <p className="text-sm text-zinc-500">
-          Aucun costume dans l’inventaire.{" "}
-          <Link href="/costumes" className="underline">
-            Créer des costumes
-          </Link>
-        </p>
+        <p className="text-sm text-zinc-500">Aucun costume dans le catalogue.</p>
       ) : filtered.length === 0 ? (
         <p className="text-sm text-zinc-500">
-          Aucun costume ne correspond à « {search.trim()} ».
+          Aucun costume ne correspond à ces filtres.
         </p>
       ) : (
         <div className="space-y-10">
@@ -197,12 +251,6 @@ export function CommandeCatalogClient({
               </h2>
               <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((item) => {
-                  const age = formatTranchesAge(
-                    item.tranches_age?.length
-                      ? item.tranches_age
-                      : item.tranche_age,
-                  );
-                  const sizes = formatTailles(item.tailles);
                   const prix =
                     item.prix_location != null
                       ? formatPrix(item.prix_location)
@@ -214,15 +262,24 @@ export function CommandeCatalogClient({
                         className="group block focus:outline-none"
                       >
                         <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white transition group-hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:group-hover:border-zinc-600">
-                          <SafeImage
-                            src={item.photo_url}
-                            className="aspect-square w-full object-cover"
-                            fallback={
-                              <div className="flex aspect-square w-full items-center justify-center bg-zinc-100 text-sm text-zinc-400 dark:bg-zinc-900">
-                                Photo
-                              </div>
-                            }
-                          />
+                          <div className="relative bg-zinc-100 dark:bg-zinc-900">
+                            <SafeImage
+                              src={item.photo_url}
+                              className="aspect-[3/4] w-full object-contain"
+                              fallback={
+                                <div className="flex aspect-[3/4] w-full items-center justify-center text-sm text-zinc-400">
+                                  Aucune photo
+                                </div>
+                              }
+                            />
+                            <div className="absolute left-2 top-2 right-2">
+                              <AgeBadges
+                                tranches={item.tranches_age}
+                                single={item.tranche_age}
+                                size="lg"
+                              />
+                            </div>
+                          </div>
                           <div className="space-y-1 p-4">
                             <h3 className="text-base font-semibold text-zinc-900 group-hover:underline dark:text-zinc-50">
                               {item.nom}
@@ -245,11 +302,9 @@ export function CommandeCatalogClient({
                                 {prix}
                               </p>
                             ) : null}
-                            {age || sizes ? (
-                              <p className="text-xs text-zinc-500">
-                                {[age, sizes].filter(Boolean).join(" · ")}
-                              </p>
-                            ) : null}
+                            <p className="text-xs text-zinc-500">
+                              {formatTaillesClient(item.tailles)}
+                            </p>
                           </div>
                         </div>
                       </Link>

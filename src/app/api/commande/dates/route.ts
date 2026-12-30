@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
 import {
   isIsoDate,
   RENTAL_DATES_COOKIE,
@@ -13,14 +12,6 @@ const NO_STORE = { "Cache-Control": "private, no-store" };
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 export async function GET(request: Request) {
-  const identity = await requireViewerOrResponse(request);
-  if (identity instanceof Response) {
-    return NextResponse.json(
-      { ok: false, message: "Connexion Cursor requise." },
-      { status: 401, headers: NO_STORE },
-    );
-  }
-
   const cookie = request.headers
     .get("cookie")
     ?.split(";")
@@ -34,14 +25,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const identity = await requireViewerOrResponse(request);
-  if (identity instanceof Response) {
-    return NextResponse.json(
-      { ok: false, message: "Connexion Cursor requise." },
-      { status: 401, headers: NO_STORE },
-    );
-  }
-
   let body: { debut?: unknown; fin?: unknown; clear?: unknown };
   try {
     body = await request.json();

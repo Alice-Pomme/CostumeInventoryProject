@@ -1,9 +1,6 @@
 "use server";
 
-import {
-  IdentityError,
-  requireViewer,
-} from "@/lib/auth/require-viewer";
+import { requireManager } from "@/lib/auth/manager";
 import {
   classifySupabaseError,
   messageForFailCode,
@@ -70,17 +67,14 @@ function toPiece(row: Record<string, unknown>): PieceListItem | null {
  */
 export async function listPieces(): Promise<ListPiecesResult> {
   try {
-    await requireViewer();
-  } catch (err) {
-    if (err instanceof IdentityError) {
-      return {
-        ok: false,
-        pieces: [],
-        error: "unauthorized",
-        message: "Connexion Cursor requise pour charger les pièces.",
-      };
-    }
-    throw err;
+    await requireManager();
+  } catch {
+    return {
+      ok: false,
+      pieces: [],
+      error: "unauthorized",
+      message: "Connexion gestionnaire requise pour charger les pièces.",
+    };
   }
 
   if (!hasSupabaseEnv()) {

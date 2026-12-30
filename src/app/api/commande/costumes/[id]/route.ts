@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
 import {
   reservedByCostumeForDates,
   stockFromTotals,
@@ -10,6 +9,7 @@ import {
   COSTUME_SELECT_FULL_NO_CAT,
   COSTUME_SELECT_PRIX,
   COSTUME_SELECT_PRIX_NO_CAT,
+  COSTUME_SELECT_LIVE,
   COSTUME_SELECT_SIZES,
   isMissingColumnError,
 } from "@/lib/costume-columns";
@@ -42,8 +42,9 @@ async function loadCostume(
     COSTUME_SELECT_FULL_NO_CAT,
     COSTUME_SELECT_PRIX,
     COSTUME_SELECT_PRIX_NO_CAT,
-    COSTUME_SELECT_SIZES,
-    COSTUME_SELECT_BASE,
+  COSTUME_SELECT_LIVE,
+  COSTUME_SELECT_SIZES,
+  COSTUME_SELECT_BASE,
   ]) {
     const res = await supabase
       .from("costumes")
@@ -60,14 +61,51 @@ async function loadCostume(
   return { data: null, error: null };
 }
 
+type LinkRow = {
+  id: string;
+  quantite_par_costume: number | null;
+  ordre_habillage: number | null;
+  notes: string | null;
+  pieces:
+    | {
+        id: string;
+        nom: string;
+        categorie: string | null;
+        photo_url: string | null;
+        notes: string | null;
+        stock_total?: number | null;
+      }
+    | {
+        id: string;
+        nom: string;
+        categorie: string | null;
+        photo_url: string | null;
+        notes: string | null;
+        stock_total?: number | null;
+      }[]
+    | null;
+};
+
+function publicPiece(link: LinkRow) {
+  const raw = Array.isArray(link.pieces) ? link.pieces[0] : link.pieces;
+  return {
+    id: link.id,
+    quantite_par_costume: link.quantite_par_costume,
+    ordre_habillage: link.ordre_habillage,
+    notes: link.notes,
+    pieces: raw
+      ? {
+          id: raw.id,
+          nom: raw.nom,
+          categorie: raw.categorie,
+          photo_url: raw.photo_url,
+          notes: raw.notes,
+        }
+      : null,
+  };
+}
+
 export async function GET(request: Request, context: Ctx) {
-  const identity = await requireViewerOrResponse(request);
-  if (identity instanceof Response) {
-    return NextResponse.json(
-      { ok: false, message: "Connexion Cursor requise." },
-      { status: 401, headers: NO_STORE },
-    );
-  }
   const { id } = await context.params;
   const url = new URL(request.url);
   const debut = String(url.searchParams.get("debut") ?? "").trim();
@@ -120,7 +158,7 @@ export async function GET(request: Request, context: Ctx) {
     const { data: links, error: linksError } = await supabase
       .from("costume_pieces")
       .select(
-        "id, quantite_par_costume, ordre_habillage, notes, pieces(id, nom, categorie, photo_url, stock_total)",
+        "id, quantite_par_costume, ordre_habillage, notes, pieces(id, nom, categorie, photo_url, notes)",
       )
       .eq("costume_id", id)
       .order("ordre_habillage", { ascending: true });
@@ -181,14 +219,9 @@ export async function GET(request: Request, context: Ctx) {
           prix_location: prixFromRow(row.prix_location),
           total: stock.total,
           disponible: stock.disponible,
-          reserved: stock.reserved,
         },
-        pieces: links ?? [],
-        warnings: lignesReady
-          ? []
-          : [
-              "Compatibilité: table lignes absente — disponibilité approximative.",
-            ],
+        pieces: ((links ?? []) as unknown as LinkRow[]).map(publicPiece),
+        warnings: [],
       },
       { headers: NO_STORE },
     );

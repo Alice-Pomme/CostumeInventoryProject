@@ -7,6 +7,7 @@ type Props = {
   coverUrl?: string | null;
   /** Larger tiles for print/detail */
   size?: "md" | "lg";
+  fit?: "cover" | "contain";
 };
 
 /** Show all costume photos; cover first when present. */
@@ -14,6 +15,7 @@ export function CostumePhotoGallery({
   urls,
   coverUrl = null,
   size = "md",
+  fit = "cover",
 }: Props) {
   const ordered = (() => {
     const unique = [...new Set(urls.filter(Boolean))];
@@ -28,15 +30,20 @@ export function CostumePhotoGallery({
           size === "lg" ? "h-40 w-40" : "h-24 w-24"
         }`}
       >
-        Photo
+        Aucune photo
       </div>
     );
   }
 
   const tile =
-    size === "lg"
-      ? "h-40 w-40 sm:h-48 sm:w-48"
-      : "h-28 w-28 sm:h-32 sm:w-32";
+    fit === "contain"
+      ? size === "lg"
+        ? "h-72 w-52 sm:h-96 sm:w-64"
+        : "h-40 w-28"
+      : size === "lg"
+        ? "h-40 w-40 sm:h-48 sm:w-48"
+        : "h-28 w-28 sm:h-32 sm:w-32";
+  const fitClass = fit === "contain" ? "object-contain bg-zinc-50 dark:bg-zinc-900" : "object-cover";
 
   return (
     <ul className="flex flex-wrap gap-3">
@@ -44,12 +51,12 @@ export function CostumePhotoGallery({
         <li key={url} className="relative">
           <SafeImage
             src={url}
-            className={`${tile} rounded object-cover`}
+            className={`${tile} rounded ${fitClass}`}
             fallback={
               <div
                 className={`flex ${tile} items-center justify-center rounded bg-zinc-100 text-[10px] text-zinc-400 dark:bg-zinc-900`}
               >
-                Photo
+                Aucune photo
               </div>
             }
           />

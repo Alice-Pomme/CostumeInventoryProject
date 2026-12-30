@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
+import { requireManagerOrResponse } from "@/lib/auth/manager";
 import { resolveOrderMemberIds } from "@/lib/admin-order-resolve";
 import { isMissingColumnError } from "@/lib/costume-columns";
 import {
@@ -16,10 +16,10 @@ const NO_STORE = { "Cache-Control": "private, no-store" };
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, context: Ctx) {
-  const identity = await requireViewerOrResponse(request);
+  const identity = await requireManagerOrResponse(request);
   if (identity instanceof Response) {
     return NextResponse.json(
-      { ok: false, message: "Connexion Cursor requise." },
+      { ok: false, message: "Connexion gestionnaire requise." },
       { status: 401, headers: NO_STORE },
     );
   }

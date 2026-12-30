@@ -6,7 +6,8 @@ import { requireServiceRoleEnv } from "./env";
 
 /**
  * Supabase client using the service role key (bypasses RLS).
- * Call only after requireViewer / requireIdentity — never from unauthenticated handlers.
+ * Call from customer catalogue handlers only for public fields, or after a manager check.
+ * Never send the service role key to the browser.
  */
 export function createServiceClient() {
   const { url, serviceRoleKey } = requireServiceRoleEnv();

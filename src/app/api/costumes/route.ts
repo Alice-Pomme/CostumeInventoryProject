@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
+import { requireManagerOrResponse } from "@/lib/auth/manager";
 import {
   classifySupabaseError,
   messageForFailCode,
@@ -110,13 +110,13 @@ function toCostume(row: Record<string, unknown>): CostumeDto | null {
 }
 
 export async function GET(request: Request) {
-  const identity = await requireViewerOrResponse(request);
+  const identity = await requireManagerOrResponse(request);
   if (identity instanceof Response) {
     return NextResponse.json(
       {
         ok: false,
         costumes: [] as CostumeDto[],
-        message: "Connexion Cursor requise. Rouvrez l’app depuis Cursor.",
+        message: "Connexion gestionnaire requise. Rouvrez l’app depuis Cursor.",
       },
       { status: 401, headers: NO_STORE },
     );
@@ -210,10 +210,10 @@ export async function GET(request: Request) {
 
 /** Create costume (+ optional photo + optional piece_ids[]). */
 export async function POST(request: Request) {
-  const identity = await requireViewerOrResponse(request);
+  const identity = await requireManagerOrResponse(request);
   if (identity instanceof Response) {
     return NextResponse.json(
-      { ok: false, message: "Connexion Cursor requise." },
+      { ok: false, message: "Connexion gestionnaire requise." },
       { status: 401, headers: NO_STORE },
     );
   }

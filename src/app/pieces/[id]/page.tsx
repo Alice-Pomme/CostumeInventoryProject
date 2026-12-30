@@ -1,5 +1,6 @@
 import { AppNav } from "@/components/AppNav";
 import { PieceDetailClient } from "@/components/PieceDetailClient";
+import { requireManagerPage } from "@/lib/auth/manager";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -10,6 +11,7 @@ type Props = {
  */
 export default async function PieceDetailPage({ params }: Props) {
   const { id } = await params;
+  await requireManagerPage(`/pieces/${id}`);
   return (
     <>
       <AppNav />

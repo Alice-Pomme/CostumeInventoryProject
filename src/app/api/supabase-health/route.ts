@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
+import { requireManagerOrResponse } from "@/lib/auth/manager";
 import { classifySupabaseError } from "@/lib/supabase/classify-error";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { getSupabaseUrl, hasSupabaseEnv } from "@/lib/supabase/env";
@@ -12,7 +12,7 @@ const NO_STORE = { "Cache-Control": "private, no-store" };
  * Authenticated config + table probe for the owner (no raw DB errors).
  */
 export async function GET(request: Request) {
-  const identity = await requireViewerOrResponse(request);
+  const identity = await requireManagerOrResponse(request);
   if (identity instanceof Response) {
     return new NextResponse(identity.body, {
       status: identity.status,
