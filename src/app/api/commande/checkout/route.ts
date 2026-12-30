@@ -9,9 +9,12 @@ import { demandeNumeroFromId } from "@/lib/demande-numero";
 import { notifyDemandeRecue } from "@/lib/mail-hooks";
 import { isIsoDate } from "@/lib/rental-dates";
 import {
+  allowCheckoutEmail,
   allowCheckoutSend,
   clientIp,
   honeypotFilled,
+  isPlausibleEmail,
+  isPlausiblePhone,
 } from "@/lib/request-guard";
 import {
   classifySupabaseError,
@@ -178,15 +181,30 @@ export async function POST(request: Request) {
       { status: 400, headers: NO_STORE },
     );
   }
-  if (!contact.client_email || !contact.client_email.includes("@")) {
+  if (!isPlausibleEmail(contact.client_email)) {
     return NextResponse.json(
       { ok: false, message: "Un courriel valide est obligatoire." },
       { status: 400, headers: NO_STORE },
     );
   }
-  if (!contact.client_telephone) {
+  if (!allowCheckoutEmail(contact.client_email)) {
     return NextResponse.json(
-      { ok: false, message: "Le téléphone est obligatoire." },
+      { ok: false, message: "Trop de demandes. Réessayez plus tard." },
+      { status: 429, headers: NO_STORE },
+    );
+  }
+  if (!isPlausiblePhone(contact.client_telephone)) {
+    return NextResponse.json(
+      { ok: false, message: "Un téléphone valide est obligatoire." },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+  if (
+    contact.client_nom.length > 120 ||
+    contact.client_adresse.length > 300
+  ) {
+    return NextResponse.json(
+      { ok: false, message: "Les coordonnées sont trop longues." },
       { status: 400, headers: NO_STORE },
     );
   }
@@ -205,13 +223,24 @@ export async function POST(request: Request) {
     const costumeId = String(
       (item as { costumeId?: unknown }).costumeId ?? "",
     ).trim();
-    const quantite = Math.max(
-      1,
-      Number((item as { quantite?: unknown }).quantite) || 0,
-    );
-    if (!costumeId || quantite <= 0 || seen.has(costumeId)) continue;
+    const quantite = Number((item as { quantite?: unknown }).quantite);
+    if (
+      !costumeId ||
+      !Number.isInteger(quantite) ||
+      quantite < 1 ||
+      quantite > 50 ||
+      seen.has(costumeId)
+    ) {
+      continue;
+    }
     seen.add(costumeId);
     lines.push({ costumeId, quantite });
+  }
+  if (lines.length > 20) {
+    return NextResponse.json(
+      { ok: false, message: "Le panier contient trop de costumes." },
+      { status: 400, headers: NO_STORE },
+    );
   }
   if (!lines.length) {
     return NextResponse.json(
