@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
 import {
   reservedByCostumeForDates,
   stockFromTotals,
@@ -24,13 +23,6 @@ export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: Request) {
-  const identity = await requireViewerOrResponse(request);
-  if (identity instanceof Response) {
-    return NextResponse.json(
-      { ok: false, message: "Connexion Cursor requise." },
-      { status: 401, headers: NO_STORE },
-    );
-  }
   const url = new URL(request.url);
   const debut = String(url.searchParams.get("debut") ?? "").trim();
   const fin = String(url.searchParams.get("fin") ?? "").trim();
@@ -117,7 +109,6 @@ export async function GET(request: Request) {
           prix_location: prixFromRow(row.prix_location),
           total: stock.total,
           disponible: stock.disponible,
-          reserved: stock.reserved,
         };
       })
       .filter(Boolean);
@@ -128,11 +119,7 @@ export async function GET(request: Request) {
         debut,
         fin,
         costumes,
-        warnings: lignesReady
-          ? []
-          : [
-              "Compatibilité: table lignes absente — disponibilité approximative.",
-            ],
+        warnings: [],
       },
       { headers: NO_STORE },
     );

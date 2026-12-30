@@ -94,3 +94,13 @@ export function formatPrix(value: number): string {
     maximumFractionDigits: 2,
   }).format(value);
 }
+
+/** Customer size line. Sizes are information only. */
+export function formatTaillesClient(values: string[] | null | undefined): string {
+  const sizes = taillesFromRow(values ?? []);
+  if (!sizes.length) {
+    return "Tailles variées, à confirmer avec un gestionnaire";
+  }
+  if (sizes.length === 1) return `Taille ajustable : ${sizes[0]}`;
+  return `Taille ajustable : ${sizes[0]} à ${sizes[sizes.length - 1]}`;
+}

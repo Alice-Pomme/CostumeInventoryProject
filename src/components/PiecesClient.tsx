@@ -66,7 +66,7 @@ export function PiecesClient() {
         setLoadError(
           body.message ||
             (res.status === 401
-              ? "Connexion Cursor requise. Rouvrez l’app depuis Cursor."
+              ? "Connexion gestionnaire requise."
               : "Impossible de charger les données depuis Supabase."),
         );
       }

@@ -14,6 +14,9 @@ export const COSTUME_SELECT_PRIX =
 export const COSTUME_SELECT_PRIX_NO_CAT =
   "id, nom, theme, photo_url, description, nombre, tranche_age, tranches_age, tailles, prix_location";
 
+export const COSTUME_SELECT_LIVE =
+  "id, nom, theme, photo_url, photo_urls, description, nombre, tranche_age, tailles";
+
 export const COSTUME_SELECT_SIZES =
   "id, nom, theme, photo_url, description, nombre, tranche_age, tailles";
 
@@ -35,7 +38,11 @@ export function isMissingColumnError(
     lower.includes("tailles") ||
     lower.includes("photo_urls") ||
     lower.includes("prix_location") ||
-    lower.includes("categorie")
+    lower.includes("categorie") ||
+    lower.includes("numero_demande") ||
+    lower.includes("client_adresse") ||
+    lower.includes("client_email") ||
+    lower.includes("client_telephone")
   );
 }
 
@@ -115,6 +122,14 @@ export async function listCostumesRows(
       photoUrlsReady: false,
       prixReady: true,
       multiAgeReady: true,
+      categorieReady: false,
+    },
+    {
+      select: COSTUME_SELECT_LIVE,
+      sizeColumnsReady: true,
+      photoUrlsReady: true,
+      prixReady: false,
+      multiAgeReady: false,
       categorieReady: false,
     },
     {

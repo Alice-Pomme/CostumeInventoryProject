@@ -10,6 +10,8 @@ export type PanierLine = {
   photo_url: string | null;
   quantite: number;
   prix_location: number;
+  tranches_age?: string[];
+  tranche_age?: string | null;
 };
 
 export type PanierState = {
@@ -44,6 +46,13 @@ export function readPanier(): PanierState | null {
             0,
             Number((l as { prix_location?: unknown }).prix_location) || 225,
           ),
+          tranches_age: Array.isArray((l as { tranches_age?: unknown }).tranches_age)
+            ? ((l as { tranches_age: unknown[] }).tranches_age.map(String))
+            : undefined,
+          tranche_age:
+            typeof (l as { tranche_age?: unknown }).tranche_age === "string"
+              ? String((l as { tranche_age: string }).tranche_age)
+              : null,
         }))
         .filter((l) => l.costumeId && l.nom),
     };

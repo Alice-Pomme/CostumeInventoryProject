@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  requireViewer,
-  unauthorizedMessage,
-} from "@/lib/auth/require-viewer";
+  managerUnauthorizedMessage,
+  requireManager,
+} from "@/lib/auth/manager";
 import { friendlyDbError } from "@/lib/db-errors";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -162,7 +162,7 @@ export async function createPiece(
   formData: FormData,
 ): Promise<PieceActionState> {
   try {
-    await requireViewer();
+    await requireManager();
     if (!hasSupabaseEnv()) {
       return {
         error:
@@ -233,7 +233,7 @@ export async function createPiece(
 
     return { error: null, createdId: created.id, created, photoWarning };
   } catch (err) {
-    return { error: unauthorizedMessage(err) };
+    return { error: managerUnauthorizedMessage() };
   }
 }
 
@@ -243,7 +243,7 @@ export async function updatePiece(
   formData: FormData,
 ): Promise<PieceActionState> {
   try {
-    await requireViewer();
+    await requireManager();
     if (!hasSupabaseEnv()) {
       return { error: "Connexion Supabase absente." };
     }
@@ -288,13 +288,13 @@ export async function updatePiece(
     revalidatePath(`/pieces/${pieceId}`);
     return { error: null };
   } catch (err) {
-    return { error: unauthorizedMessage(err) };
+    return { error: managerUnauthorizedMessage() };
   }
 }
 
 export async function deletePiece(pieceId: string): Promise<void> {
   try {
-    await requireViewer();
+    await requireManager();
     if (!hasSupabaseEnv()) {
       redirect("/pieces?error=" + encodeURIComponent("Connexion Supabase absente."));
     }
@@ -312,7 +312,7 @@ export async function deletePiece(pieceId: string): Promise<void> {
         : "";
     if (digest.startsWith("NEXT_REDIRECT")) throw err;
     redirect(
-      "/pieces?error=" + encodeURIComponent(unauthorizedMessage(err)),
+      "/pieces?error=" + encodeURIComponent(managerUnauthorizedMessage()),
     );
   }
   revalidatePath("/pieces");
@@ -325,7 +325,7 @@ export async function uploadPiecePhoto(
   formData: FormData,
 ): Promise<PieceActionState> {
   try {
-    await requireViewer();
+    await requireManager();
     const file = getPhotoFile(formData);
     if (!file) {
       return { error: "Choisissez une photo." };
@@ -335,6 +335,6 @@ export async function uploadPiecePhoto(
     revalidatePath("/pieces");
     return { error: null };
   } catch (err) {
-    return { error: unauthorizedMessage(err) };
+    return { error: managerUnauthorizedMessage() };
   }
 }

@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireViewer, unauthorizedMessage } from "@/lib/auth/require-viewer";
+import { managerUnauthorizedMessage, requireManager } from "@/lib/auth/manager";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { isMissingCouleurError } from "@/lib/piece-columns";
@@ -18,9 +18,9 @@ function emptyToNull(value: FormDataEntryValue | null): string | null {
  */
 export async function createPieceForm(formData: FormData): Promise<void> {
   try {
-    await requireViewer();
-  } catch (err) {
-    throw new Error(unauthorizedMessage(err));
+    await requireManager();
+  } catch {
+    throw new Error(managerUnauthorizedMessage());
   }
 
   if (!hasSupabaseEnv()) {

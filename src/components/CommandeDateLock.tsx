@@ -46,7 +46,7 @@ export function CommandeDateLock({ onLocked }: Props) {
 
   return (
     <PageShell
-      title="Commander"
+      title="Catalogue"
       description="Choisissez d’abord la période de location. Les disponibilités et le panier s’y rattachent."
     >
       <form

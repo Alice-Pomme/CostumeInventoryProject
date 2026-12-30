@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
-import { requireViewerOrResponse } from "@/lib/auth/require-viewer";
 import {
   reservedByCostumeForDates,
   stockFromTotals,
 } from "@/lib/costume-availability";
 import { isMissingColumnError } from "@/lib/costume-columns";
+import { prixFromRow } from "@/lib/costume-size";
+import { demandeNumeroFromId } from "@/lib/demande-numero";
+import { notifyDemandeRecue } from "@/lib/mail-hooks";
 import { isIsoDate } from "@/lib/rental-dates";
+import {
+  allowCheckoutSend,
+  clientIp,
+  honeypotFilled,
+} from "@/lib/request-guard";
 import {
   classifySupabaseError,
   messageForFailCode,
@@ -32,45 +39,84 @@ type CommandeInsert = ClientContact & {
   date_debut: string;
   date_fin: string;
   statut: string;
+  numero_demande?: string;
+};
+
+type SummaryLine = {
+  costumeId: string;
+  nom: string;
+  quantite: number;
+  prix_location: number;
+  total: number;
 };
 
 async function insertCommande(
   supabase: ReturnType<typeof createServiceClient>,
   row: CommandeInsert,
-): Promise<{ id: string | null; error: { message: string } | null; contactSkipped: boolean }> {
+): Promise<{
+  id: string | null;
+  created_at: string | null;
+  error: { message: string } | null;
+  contactSkipped: boolean;
+  numeroSkipped: boolean;
+}> {
   const full = await supabase
     .from("commandes")
     .insert(row)
-    .select("id")
+    .select("id, created_at")
     .single();
   if (!full.error && full.data) {
-    return { id: full.data.id, error: null, contactSkipped: false };
+    return {
+      id: full.data.id,
+      created_at: full.data.created_at,
+      error: null,
+      contactSkipped: false,
+      numeroSkipped: false,
+    };
   }
-  if (!isMissingColumnError(full.error?.message)) {
-    return { id: null, error: full.error, contactSkipped: false };
+  if (!isMissingColumnError(full.error?.message) &&
+      !(full.error?.message ?? "").toLowerCase().includes("numero_demande") &&
+      !(full.error?.message ?? "").toLowerCase().includes("client_")) {
+    return {
+      id: null,
+      created_at: null,
+      error: full.error,
+      contactSkipped: false,
+      numeroSkipped: false,
+    };
   }
 
-  const { client_adresse: _a, client_email: _e, client_telephone: _t, ...legacy } =
-    row;
+  const {
+    client_adresse: _a,
+    client_email: _e,
+    client_telephone: _t,
+    numero_demande: _n,
+    ...legacy
+  } = row;
   const retry = await supabase
     .from("commandes")
     .insert(legacy)
-    .select("id")
+    .select("id, created_at")
     .single();
   if (!retry.error && retry.data) {
-    return { id: retry.data.id, error: null, contactSkipped: true };
+    return {
+      id: retry.data.id,
+      created_at: retry.data.created_at,
+      error: null,
+      contactSkipped: true,
+      numeroSkipped: true,
+    };
   }
-  return { id: null, error: retry.error ?? full.error, contactSkipped: true };
+  return {
+    id: null,
+    created_at: null,
+    error: retry.error ?? full.error,
+    contactSkipped: true,
+    numeroSkipped: true,
+  };
 }
 
 export async function POST(request: Request) {
-  const identity = await requireViewerOrResponse(request);
-  if (identity instanceof Response) {
-    return NextResponse.json(
-      { ok: false, message: "Connexion Cursor requise." },
-      { status: 401, headers: NO_STORE },
-    );
-  }
   if (!hasSupabaseEnv()) {
     return NextResponse.json(
       { ok: false, message: messageForFailCode("not_configured") },
@@ -83,9 +129,11 @@ export async function POST(request: Request) {
     client_adresse?: unknown;
     client_email?: unknown;
     client_telephone?: unknown;
+    site_web?: unknown;
     debut?: unknown;
     fin?: unknown;
     lines?: unknown;
+    prix?: unknown;
   };
   try {
     body = await request.json();
@@ -93,6 +141,19 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { ok: false, message: "Requête invalide." },
       { status: 400, headers: NO_STORE },
+    );
+  }
+
+  if (honeypotFilled(body.site_web)) {
+    return NextResponse.json(
+      { ok: false, message: "La demande n’a pas pu être envoyée." },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+  if (!allowCheckoutSend(clientIp(request))) {
+    return NextResponse.json(
+      { ok: false, message: "Trop de demandes. Réessayez plus tard." },
+      { status: 429, headers: NO_STORE },
     );
   }
 
@@ -162,18 +223,22 @@ export async function POST(request: Request) {
   try {
     const supabase = createServiceClient();
     const ids = lines.map((l) => l.costumeId);
-    const { data: costumes, error: cErr } = await supabase
+    const priced = await supabase
       .from("costumes")
-      .select("id, nom, nombre")
+      .select("id, nom, nombre, prix_location")
       .in("id", ids);
-    if (cErr) {
-      const code = classifySupabaseError(cErr.message);
+    const costumesRes = priced.error && isMissingColumnError(priced.error.message)
+      ? await supabase.from("costumes").select("id, nom, nombre").in("id", ids)
+      : priced;
+    if (costumesRes.error) {
+      const code = classifySupabaseError(costumesRes.error.message);
       return NextResponse.json(
         { ok: false, message: messageForFailCode(code) },
         { status: 502, headers: NO_STORE },
       );
     }
-    if ((costumes ?? []).length !== ids.length) {
+    const costumes = costumesRes.data ?? [];
+    if (costumes.length !== ids.length) {
       return NextResponse.json(
         { ok: false, message: "Un costume du panier est introuvable." },
         { status: 400, headers: NO_STORE },
@@ -185,7 +250,8 @@ export async function POST(request: Request) {
       debut,
       fin,
     );
-    const byId = new Map((costumes ?? []).map((c) => [c.id, c]));
+    const byId = new Map(costumes.map((c) => [c.id, c]));
+    const summary: SummaryLine[] = [];
     for (const line of lines) {
       const c = byId.get(line.costumeId)!;
       const total = Math.max(0, Number(c.nombre ?? 1) || 1);
@@ -199,17 +265,29 @@ export async function POST(request: Request) {
           { status: 409, headers: NO_STORE },
         );
       }
+      const prix = prixFromRow(
+        "prix_location" in c ? (c as { prix_location?: unknown }).prix_location : undefined,
+      );
+      summary.push({
+        costumeId: line.costumeId,
+        nom: String(c.nom ?? ""),
+        quantite: line.quantite,
+        prix_location: prix,
+        total: prix * line.quantite,
+      });
     }
 
     const first = lines[0];
     const totalQty = lines.reduce((s, l) => s + l.quantite, 0);
+    const draftNumero = demandeNumeroFromId(crypto.randomUUID());
     const baseRow: CommandeInsert = {
       ...contact,
       costume_id: first.costumeId,
       quantite_costumes: totalQty,
       date_debut: debut,
       date_fin: fin,
-      statut: "brouillon",
+      statut: "en_attente",
+      numero_demande: draftNumero,
     };
 
     const inserted = await insertCommande(supabase, baseRow);
@@ -221,10 +299,20 @@ export async function POST(request: Request) {
       );
     }
 
+    const numero = inserted.numeroSkipped
+      ? demandeNumeroFromId(inserted.id, inserted.created_at)
+      : demandeNumeroFromId(inserted.id, inserted.created_at);
+    if (!inserted.numeroSkipped) {
+      await supabase
+        .from("commandes")
+        .update({ numero_demande: numero })
+        .eq("id", inserted.id);
+    }
+
     const warnings: string[] = [];
     if (inserted.contactSkipped) {
       warnings.push(
-        "Coordonnées (adresse / courriel / téléphone) non enregistrées — exécutez docs/sql/commande-client-contact.sql.",
+        "Coordonnées (adresse / courriel / téléphone) non enregistrées — exécutez docs/sql/catalogue-access.sql.",
       );
     }
 
@@ -237,6 +325,8 @@ export async function POST(request: Request) {
     const lignesInsert = await supabase
       .from("commande_lignes")
       .insert(ligneRows);
+
+    const grandTotal = summary.reduce((s, l) => s + l.total, 0);
 
     if (lignesInsert.error) {
       const msg = lignesInsert.error.message.toLowerCase();
@@ -255,7 +345,6 @@ export async function POST(request: Request) {
         );
       }
 
-      // Fallback: one commande per line (legacy schema)
       await supabase.from("commandes").delete().eq("id", inserted.id);
       const createdIds: string[] = [];
       let contactSkipped = inserted.contactSkipped;
@@ -266,7 +355,8 @@ export async function POST(request: Request) {
           quantite_costumes: line.quantite,
           date_debut: debut,
           date_fin: fin,
-          statut: "brouillon",
+          statut: "en_attente",
+          numero_demande: demandeNumeroFromId(crypto.randomUUID()),
         });
         if (!res.id) {
           for (const id of createdIds) {
@@ -283,38 +373,58 @@ export async function POST(request: Request) {
       }
       if (contactSkipped) {
         warnings.push(
-          "Coordonnées (adresse / courriel / téléphone) non enregistrées — exécutez docs/sql/commande-client-contact.sql.",
+          "Coordonnées (adresse / courriel / téléphone) non enregistrées — exécutez docs/sql/catalogue-access.sql.",
         );
       }
       warnings.push(
-        "Commande créée sans table lignes — une commande par costume. Exécutez docs/sql/commande-lignes.sql.",
+        "Demande créée sans table lignes — une demande par costume. Exécutez docs/sql/catalogue-access.sql.",
       );
+      const primary = createdIds[0];
+      const fallbackNumero = demandeNumeroFromId(primary);
+      await notifyDemandeRecue({
+        numero: fallbackNumero,
+        email: contact.client_email,
+      });
       return NextResponse.json(
         {
           ok: true,
+          numero: fallbackNumero,
+          statut: "en_attente",
+          debut,
+          fin,
+          client_nom: contact.client_nom,
+          lignes: summary,
+          total: grandTotal,
           commande_ids: createdIds,
-          primary_id: createdIds[0],
-          lignesReady: false,
           warnings,
-          warning: warnings[0],
         },
         { headers: NO_STORE },
       );
     }
 
+    await notifyDemandeRecue({
+      numero,
+      email: contact.client_email,
+    });
+
     return NextResponse.json(
       {
         ok: true,
+        numero,
+        statut: "en_attente",
+        debut,
+        fin,
+        client_nom: contact.client_nom,
+        lignes: summary,
+        total: grandTotal,
         commande_ids: [inserted.id],
-        primary_id: inserted.id,
-        lignesReady: true,
         warnings,
       },
       { headers: NO_STORE },
     );
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Échec de la commande.";
+      err instanceof Error ? err.message : "Échec de la demande.";
     const code = classifySupabaseError(message);
     return NextResponse.json(
       { ok: false, message: messageForFailCode(code) },

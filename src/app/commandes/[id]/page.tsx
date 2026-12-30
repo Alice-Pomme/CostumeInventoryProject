@@ -4,6 +4,7 @@ import { deleteCommande } from "@/app/actions/commandes";
 import { CommandeForm } from "@/components/CommandeForm";
 import { AppNav } from "@/components/AppNav";
 import { Button, PageShell } from "@/components/ui";
+import { requireManagerPage } from "@/lib/auth/manager";
 import { getSupabaseOrNull, loadTableRows } from "@/lib/supabase/load";
 import { friendlyDbError } from "@/lib/db-errors";
 
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function CommandeDetailPage({ params }: Props) {
   const { id } = await params;
+  await requireManagerPage(`/commandes/${id}`);
   const supabase = await getSupabaseOrNull();
   if (!supabase) notFound();
 
