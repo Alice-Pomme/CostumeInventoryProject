@@ -4,6 +4,7 @@ import { employePeutVoirCommande } from "@/lib/commande-manager-views";
 import { demandeNumeroFromId } from "@/lib/demande-numero";
 import {
   notifyDemandeApprouvee,
+  notifyDemandeRefusee,
   notifyDemandeRelance,
 } from "@/lib/mail-hooks";
 import { loadCostumeLabels } from "@/lib/admin-costume-labels";
@@ -412,6 +413,117 @@ export async function PATCH(request: Request, context: Ctx) {
       );
     }
     const mail = await notifyDemandeRelance({ numero, email });
+    return NextResponse.json({ ok: true, mail }, { headers: NO_STORE });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Erreur admin.";
+    const code = classifySupabaseError(message);
+    return NextResponse.json(
+      { ok: false, message: messageForFailCode(code) },
+      { status: 502, headers: NO_STORE },
+    );
+  }
+}
+
+export async function DELETE(request: Request, context: Ctx) {
+  const identity = await requireManagerOrResponse(request);
+  if (identity instanceof Response) {
+    return NextResponse.json(
+      { ok: false, message: "Connexion gestionnaire requise." },
+      { status: 401, headers: NO_STORE },
+    );
+  }
+
+  if (identity.role !== "admin") {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: "Seul l’administrateur peut supprimer une commande.",
+      },
+      { status: 403, headers: NO_STORE },
+    );
+  }
+
+  const { id } = await context.params;
+
+  if (!hasSupabaseEnv()) {
+    return NextResponse.json(
+      {
+        ok: true,
+        sample: true,
+        mail: { sent: false, reason: "mail_not_connected" },
+      },
+      { headers: NO_STORE },
+    );
+  }
+
+  try {
+    const supabase = createServiceClient();
+    const resolved = await resolveOrderMemberIds(supabase, id);
+    if (resolved.error) {
+      const code = classifySupabaseError(resolved.error.message);
+      return NextResponse.json(
+        { ok: false, message: messageForFailCode(code) },
+        { status: 502, headers: NO_STORE },
+      );
+    }
+
+    const primary =
+      resolved.rows.find((r) => r.id === id) ??
+      resolved.rows.find((r) => resolved.memberIds.includes(r.id));
+    if (!primary) {
+      return NextResponse.json(
+        { ok: false, message: "Commande introuvable." },
+        { status: 404, headers: NO_STORE },
+      );
+    }
+
+    const memberIds = resolved.memberIds;
+    const email = String(primary.client_email ?? "").trim();
+    const numero =
+      "numero_demande" in primary &&
+      primary.numero_demande != null &&
+      String(primary.numero_demande).trim()
+        ? String(primary.numero_demande)
+        : demandeNumeroFromId(
+            primary.id,
+            "created_at" in primary &&
+              typeof primary.created_at === "string"
+              ? primary.created_at
+              : null,
+          );
+
+    const lignesDel = await supabase
+      .from("commande_lignes")
+      .delete()
+      .in("commande_id", memberIds);
+    if (
+      lignesDel.error &&
+      !isLignesMissingError(lignesDel.error.message)
+    ) {
+      const code = classifySupabaseError(lignesDel.error.message);
+      return NextResponse.json(
+        { ok: false, message: messageForFailCode(code) },
+        { status: 502, headers: NO_STORE },
+      );
+    }
+
+    const { error: deleteError } = await supabase
+      .from("commandes")
+      .delete()
+      .in("id", memberIds);
+    if (deleteError) {
+      const code = classifySupabaseError(deleteError.message);
+      return NextResponse.json(
+        { ok: false, message: messageForFailCode(code) },
+        { status: 502, headers: NO_STORE },
+      );
+    }
+
+    let mail = { sent: false as const, reason: "mail_not_connected" as const };
+    if (email) {
+      mail = await notifyDemandeRefusee({ numero, email });
+    }
+
     return NextResponse.json({ ok: true, mail }, { headers: NO_STORE });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erreur admin.";
