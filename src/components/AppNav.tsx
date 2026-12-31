@@ -19,7 +19,6 @@ const managerLinks = [
   { href: "/pieces", label: "Pièces" },
   { href: "/costumes", label: "Costumes" },
   { href: "/commandes", label: "Commandes" },
-  { href: "/admin", label: "Admin" },
 ];
 
 export function AppNav() {

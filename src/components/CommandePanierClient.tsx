@@ -60,6 +60,7 @@ export function CommandePanierClient({
   const [avail, setAvail] = useState<AvailMap>({});
   const [clientNom, setClientNom] = useState("");
   const [clientAdresse, setClientAdresse] = useState("");
+  const [clientVille, setClientVille] = useState("");
   const [clientEmail, setClientEmail] = useState("");
   const [clientTelephone, setClientTelephone] = useState("");
   const [siteWeb, setSiteWeb] = useState("");
@@ -150,6 +151,7 @@ export function CommandePanierClient({
         body: JSON.stringify({
           client_nom: clientNom,
           client_adresse: clientAdresse,
+          client_ville: clientVille,
           client_email: clientEmail,
           client_telephone: clientTelephone,
           site_web: siteWeb,
@@ -360,6 +362,15 @@ export function CommandePanierClient({
                   placeholder="Adresse de livraison / facturation"
                   autoComplete="street-address"
                   className="min-h-20"
+                />
+              </Field>
+              <Field label="Ville *">
+                <TextInput
+                  required
+                  value={clientVille}
+                  onChange={(e) => setClientVille(e.target.value)}
+                  placeholder="Ex. Joliette (pour la parade)"
+                  autoComplete="address-level2"
                 />
               </Field>
               <Field label="Courriel *">

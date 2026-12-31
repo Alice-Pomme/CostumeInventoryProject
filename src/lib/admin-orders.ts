@@ -1,9 +1,12 @@
+import { triCommandesParStatut } from "@/lib/commande-manager-views";
+
 /** Group admin order rows so multi-costume carts show as one commande. */
 
 export type AdminOrderRaw = {
   id: string;
   client_nom: string | null;
   client_adresse?: string | null;
+  client_ville?: string | null;
   client_email?: string | null;
   client_telephone?: string | null;
   costume_id: string | null;
@@ -16,6 +19,7 @@ export type AdminOrderRaw = {
 export type AdminOrderSummary = {
   id: string;
   client_nom: string | null;
+  client_ville: string | null;
   date_debut: string | null;
   date_fin: string | null;
   statut: string;
@@ -51,6 +55,7 @@ export function summarizeAdminOrders(
       withLignes.push({
         id: c.id,
         client_nom: c.client_nom,
+        client_ville: c.client_ville ?? null,
         date_debut: c.date_debut,
         date_fin: c.date_fin,
         statut: c.statut ?? "brouillon",
@@ -77,6 +82,7 @@ export function summarizeAdminOrders(
     groupedLegacy.push({
       id: primary.id,
       client_nom: primary.client_nom,
+      client_ville: primary.client_ville ?? null,
       date_debut: primary.date_debut,
       date_fin: primary.date_fin,
       statut: primary.statut ?? "brouillon",
@@ -89,9 +95,11 @@ export function summarizeAdminOrders(
   }
 
   return [...withLignes, ...groupedLegacy].sort((a, b) => {
-    const da = a.date_debut ?? "";
-    const db = b.date_debut ?? "";
-    if (da !== db) return db.localeCompare(da);
+    const byStatut = triCommandesParStatut(
+      { statut: a.statut, date_debut: a.date_debut },
+      { statut: b.statut, date_debut: b.date_debut },
+    );
+    if (byStatut !== 0) return byStatut;
     return a.id.localeCompare(b.id);
   });
 }

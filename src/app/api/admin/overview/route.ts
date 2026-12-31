@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireManagerOrResponse } from "@/lib/auth/manager";
 import { summarizeAdminOrders, type AdminOrderRaw } from "@/lib/admin-orders";
+import { employePeutVoirCommande } from "@/lib/commande-manager-views";
 import { isMissingColumnError } from "@/lib/costume-columns";
 import { eachDateInclusive } from "@/lib/rental-dates";
 import {
@@ -14,6 +15,11 @@ import { COMMANDE_STATUTS_RESERVANT } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
+
+const SELECT_FULL =
+  "id, client_nom, client_ville, costume_id, quantite_costumes, date_debut, date_fin, statut";
+const SELECT_NO_VILLE =
+  "id, client_nom, costume_id, quantite_costumes, date_debut, date_fin, statut";
 
 function isReserving(statut: string): boolean {
   return COMMANDE_STATUTS_RESERVANT.includes(
@@ -48,21 +54,28 @@ export async function GET(request: Request) {
     );
   }
 
+  const viewerRole = identity.role;
+
   if (!hasSupabaseEnv()) {
     const { SAMPLE_COMMANDES } = await import("@/lib/commande-sample");
-    const commandes = SAMPLE_COMMANDES.map((c) => ({
+    let commandes = SAMPLE_COMMANDES.map((c) => ({
       id: c.id,
       client_nom: c.client_nom,
+      client_ville: null as string | null,
       date_debut: c.date_debut,
       date_fin: c.date_fin,
       statut: c.statut,
       costume_count: c.costume_count,
       member_ids: [c.id],
     }));
+    if (viewerRole === "gestionnaire") {
+      commandes = commandes.filter((c) => employePeutVoirCommande(c.statut));
+    }
     return NextResponse.json(
       {
         ok: true,
         sample: true,
+        role: viewerRole,
         reserved_dates: rentalReservedDates(commandes),
         commandes,
         warnings: [
@@ -75,12 +88,25 @@ export async function GET(request: Request) {
 
   try {
     const supabase = createServiceClient();
-    const { data: commandes, error } = await supabase
+    const fullRes = await supabase
       .from("commandes")
-      .select(
-        "id, client_nom, costume_id, quantite_costumes, date_debut, date_fin, statut",
-      )
+      .select(SELECT_FULL)
       .order("date_debut", { ascending: false });
+
+    let commandes = fullRes.data;
+    let error = fullRes.error;
+    if (error && isMissingColumnError(error.message)) {
+      const fallback = await supabase
+        .from("commandes")
+        .select(SELECT_NO_VILLE)
+        .order("date_debut", { ascending: false });
+      commandes =
+        fallback.data?.map((row) => ({
+          ...row,
+          client_ville: null as string | null,
+        })) ?? null;
+      error = fallback.error;
+    }
 
     if (error) {
       const code = classifySupabaseError(error.message);
@@ -90,7 +116,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const rows = (commandes ?? []) as AdminOrderRaw[];
+    const rows = (commandes ?? []) as unknown as AdminOrderRaw[];
     const ids = rows.map((c) => c.id);
     const lignesByCmd = new Map<
       string,
@@ -130,14 +156,17 @@ export async function GET(request: Request) {
       }
     }
 
-    const summary = summarizeAdminOrders(rows, lignesByCmd);
+    let summary = summarizeAdminOrders(rows, lignesByCmd);
+    if (viewerRole === "gestionnaire") {
+      summary = summary.filter((c) => employePeutVoirCommande(c.statut));
+    }
 
     return NextResponse.json(
       {
         ok: true,
+        role: viewerRole,
         reserved_dates: rentalReservedDates(summary),
         commandes: summary,
-        // Soft note only when the table is truly missing.
         warnings: lignesReady
           ? []
           : [

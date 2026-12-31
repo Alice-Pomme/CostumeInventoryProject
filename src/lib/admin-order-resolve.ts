@@ -8,6 +8,9 @@ import {
 import { isMissingColumnError } from "@/lib/costume-columns";
 
 const SELECT_WITH_CONTACT =
+  "id, client_nom, client_adresse, client_ville, client_email, client_telephone, costume_id, quantite_costumes, date_debut, date_fin, statut";
+
+const SELECT_WITH_CONTACT_NO_VILLE =
   "id, client_nom, client_adresse, client_email, client_telephone, costume_id, quantite_costumes, date_debut, date_fin, statut";
 
 const SELECT_BASE =
@@ -22,6 +25,15 @@ async function loadCommandeRows(
   }
   if (!isMissingColumnError(full.error.message)) {
     return { rows: [], error: full.error };
+  }
+  const noVille = await supabase
+    .from("commandes")
+    .select(SELECT_WITH_CONTACT_NO_VILLE);
+  if (!noVille.error) {
+    return { rows: (noVille.data ?? []) as AdminOrderRaw[], error: null };
+  }
+  if (!isMissingColumnError(noVille.error.message)) {
+    return { rows: [], error: noVille.error };
   }
   const base = await supabase.from("commandes").select(SELECT_BASE);
   if (base.error) {
