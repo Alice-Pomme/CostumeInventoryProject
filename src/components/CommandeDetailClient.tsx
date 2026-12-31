@@ -339,6 +339,16 @@ export function CommandeDetailClient({
               >
                 <Plus className="h-4 w-4" />
               </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-10 shrink-0 px-3"
+                disabled={max <= 0 || qty >= max}
+                onClick={() => setQty(max)}
+                aria-label="Quantité maximale disponible"
+              >
+                Max
+              </Button>
             </div>
             <Button
               type="button"

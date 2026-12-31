@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { CategorieCombobox } from "@/components/CategorieCombobox";
 import { PhotoDropzone } from "@/components/PhotoDropzone";
+import { SafeImage } from "@/components/SafeImage";
 import { Button, Field, TextArea, TextInput } from "@/components/ui";
 
 type PieceRow = {
@@ -14,6 +15,7 @@ type PieceRow = {
   couleur: string | null;
   stock_total: number;
   notes: string | null;
+  photo_url?: string | null;
 };
 
 type ListResponse = {
@@ -222,17 +224,29 @@ export function PiecesClient() {
               <li key={piece.id}>
                 <Link
                   href={`/pieces/${piece.id}`}
-                  className="block py-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
+                  className="flex items-center gap-3 py-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
                 >
-                  <p className="font-medium text-zinc-900 dark:text-zinc-50">
-                    {piece.nom}
-                  </p>
-                  <p className="text-sm text-zinc-500">
-                    {piece.categorie || "Sans catégorie"}
-                    {piece.couleur ? ` · ${piece.couleur}` : ""}
-                    {` · stock ${piece.stock_total}`}
-                    {piece.notes ? ` · ${piece.notes.slice(0, 80)}` : ""}
-                  </p>
+                  <SafeImage
+                    src={piece.photo_url}
+                    alt=""
+                    className="h-16 w-16 shrink-0 rounded object-cover"
+                    fallback={
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded bg-zinc-100 text-center text-[10px] leading-tight text-zinc-400 dark:bg-zinc-900">
+                        Aucune photo
+                      </div>
+                    }
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-zinc-900 dark:text-zinc-50">
+                      {piece.nom}
+                    </p>
+                    <p className="text-sm text-zinc-500">
+                      {piece.categorie || "Sans catégorie"}
+                      {piece.couleur ? ` · ${piece.couleur}` : ""}
+                      {` · stock ${piece.stock_total}`}
+                      {piece.notes ? ` · ${piece.notes.slice(0, 80)}` : ""}
+                    </p>
+                  </div>
                 </Link>
               </li>
             ))}
