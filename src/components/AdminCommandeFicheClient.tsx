@@ -208,6 +208,8 @@ export function AdminCommandeFicheClient({
     commande.statut;
   const ville = commande.client_ville?.trim();
   const titre = commande.client_nom?.trim() || "Fiche commande";
+  const deleteButtonClass =
+    "border-red-200 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40";
 
   return (
     <PageShell
@@ -229,13 +231,24 @@ export function AdminCommandeFicheClient({
           <p className="text-sm text-zinc-800 dark:text-zinc-200">
             Cette demande est en attente d’approbation.
           </p>
-          <Button
-            type="button"
-            disabled={actionBusy}
-            onClick={() => void runAction("approuver")}
-          >
-            {actionBusy ? "Traitement…" : "Approuver"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              disabled={actionBusy}
+              onClick={() => void runAction("approuver")}
+            >
+              {actionBusy ? "Traitement…" : "Approuver"}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className={deleteButtonClass}
+              disabled={deleteBusy}
+              onClick={() => setDeleteOpen(true)}
+            >
+              Supprimer la commande
+            </Button>
+          </div>
         </ActionBanner>
       ) : null}
 
@@ -264,23 +277,25 @@ export function AdminCommandeFicheClient({
         </ActionBanner>
       ) : null}
 
+      {managerRole === "admin" && commande.statut !== "en_attente" ? (
+        <div className="mb-6 flex flex-wrap justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            className={deleteButtonClass}
+            disabled={deleteBusy}
+            onClick={() => setDeleteOpen(true)}
+          >
+            Supprimer la commande
+          </Button>
+        </div>
+      ) : null}
+
       {actionNote ? (
         <p className="mb-6 rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
           {actionNote}
         </p>
       ) : null}
-
-      <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
-        <p className="text-sm text-zinc-700 dark:text-zinc-300">
-          <span className="font-medium text-zinc-900 dark:text-zinc-50">
-            Ville :{" "}
-          </span>
-          {ville || "—"}
-        </p>
-        <p className="text-lg font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
-          {formatPrix(montantTotal)}
-        </p>
-      </div>
 
       <section className="mb-8 space-y-2 border-b border-zinc-200 pb-6 dark:border-zinc-800">
         <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
@@ -292,12 +307,6 @@ export function AdminCommandeFicheClient({
               Nom :{" "}
             </dt>
             <dd className="inline">{commande.client_nom?.trim() || "—"}</dd>
-          </div>
-          <div>
-            <dt className="inline font-medium text-zinc-900 dark:text-zinc-50">
-              Ville :{" "}
-            </dt>
-            <dd className="inline">{ville || "—"}</dd>
           </div>
           <div>
             <dt className="inline font-medium text-zinc-900 dark:text-zinc-50">
@@ -344,24 +353,18 @@ export function AdminCommandeFicheClient({
             </dd>
           </div>
         </dl>
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <p className="text-sm text-zinc-700 dark:text-zinc-300">
+            <span className="font-medium text-zinc-900 dark:text-zinc-50">
+              Ville :{" "}
+            </span>
+            {ville || "—"}
+          </p>
+          <p className="text-lg font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+            {formatPrix(montantTotal)}
+          </p>
+        </div>
       </section>
-
-      {managerRole === "admin" ? (
-        <section className="mb-8 border-b border-zinc-200 pb-6 dark:border-zinc-800">
-          <h2 className="mb-3 text-base font-semibold text-zinc-900 dark:text-zinc-50">
-            Détails
-          </h2>
-          <Button
-            type="button"
-            variant="secondary"
-            className="border-red-200 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
-            disabled={deleteBusy}
-            onClick={() => setDeleteOpen(true)}
-          >
-            Supprimer la commande
-          </Button>
-        </section>
-      ) : null}
 
       <section className="space-y-8">
         <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
