@@ -2,7 +2,7 @@ import "server-only";
 
 /**
  * Mail hooks. No provider is connected yet.
- * Later: prefer the mail service Simon’s boss already uses, otherwise Resend.
+ * Later: prefer the mail service Simon's boss already uses, otherwise Resend.
  * Do not send mail and do not read a mail API key here.
  */
 
@@ -30,6 +30,13 @@ export async function notifyDemandeApprouvee(_input: {
 }
 
 export async function notifyDemandeRefusee(_input: {
+  numero: string;
+  email: string;
+}): Promise<MailHookResult> {
+  return notConnected();
+}
+
+export async function notifyDemandeRelance(_input: {
   numero: string;
   email: string;
 }): Promise<MailHookResult> {

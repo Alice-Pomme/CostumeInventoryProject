@@ -29,6 +29,7 @@ type CartLine = { costumeId: string; quantite: number };
 type ClientContact = {
   client_nom: string;
   client_adresse: string;
+  client_ville: string;
   client_email: string;
   client_telephone: string;
 };
@@ -88,6 +89,7 @@ async function insertCommande(
 
   const {
     client_adresse: _a,
+    client_ville: _v,
     client_email: _e,
     client_telephone: _t,
     numero_demande: _n,
@@ -127,6 +129,7 @@ export async function POST(request: Request) {
   let body: {
     client_nom?: unknown;
     client_adresse?: unknown;
+    client_ville?: unknown;
     client_email?: unknown;
     client_telephone?: unknown;
     site_web?: unknown;
@@ -160,6 +163,7 @@ export async function POST(request: Request) {
   const contact: ClientContact = {
     client_nom: String(body.client_nom ?? "").trim(),
     client_adresse: String(body.client_adresse ?? "").trim(),
+    client_ville: String(body.client_ville ?? "").trim(),
     client_email: String(body.client_email ?? "").trim(),
     client_telephone: String(body.client_telephone ?? "").trim(),
   };
@@ -175,6 +179,12 @@ export async function POST(request: Request) {
   if (!contact.client_adresse) {
     return NextResponse.json(
       { ok: false, message: "L’adresse est obligatoire." },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+  if (!contact.client_ville) {
+    return NextResponse.json(
+      { ok: false, message: "La ville est obligatoire." },
       { status: 400, headers: NO_STORE },
     );
   }

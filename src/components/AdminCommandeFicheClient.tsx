@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { SafeImage } from "@/components/SafeImage";
 import { Button, PageShell } from "@/components/ui";
+import type { ManagerRole } from "@/lib/auth/manager";
+import type { ReactNode } from "react";
 import {
   COMMANDE_STATUT_LABELS,
   type CommandeStatut,
@@ -32,8 +34,10 @@ type OrderDetail = {
   id: string;
   client_nom: string | null;
   client_adresse?: string | null;
+  client_ville?: string | null;
   client_email?: string | null;
   client_telephone?: string | null;
+  numero_demande?: string | null;
   date_debut: string | null;
   date_fin: string | null;
   statut: string;
@@ -50,16 +54,25 @@ function formatDay(iso: string | null | undefined): string {
   });
 }
 
-/** Admin fiche commande: client header + costumes with detailed pièces. */
-export function AdminCommandeFicheClient({ id }: { id: string }) {
+/** Fiche commande: client, costumes, actions approuver / relance. */
+export function AdminCommandeFicheClient({
+  id,
+  managerRole: _managerRole,
+}: {
+  id: string;
+  managerRole: ManagerRole;
+}) {
   const [commande, setCommande] = useState<OrderDetail | null>(null);
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionNote, setActionNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setActionNote(null);
     try {
       const res = await fetch(`/api/admin/commandes/${id}`);
       const data = (await res.json()) as {
@@ -89,6 +102,41 @@ export function AdminCommandeFicheClient({ id }: { id: string }) {
     void load();
   }, [load]);
 
+  async function runAction(action: "approuver" | "relance") {
+    setActionBusy(true);
+    setActionNote(null);
+    try {
+      const res = await fetch(`/api/admin/commandes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const data = (await res.json()) as {
+        ok: boolean;
+        message?: string;
+        mail?: { sent: boolean; reason?: string };
+      };
+      if (!res.ok || !data.ok) {
+        setActionNote(data.message ?? "Action impossible.");
+        return;
+      }
+      if (action === "relance" && data.mail && !data.mail.sent) {
+        setActionNote(
+          "Relance enregistrée — l’envoi de courriel n’est pas encore connecté.",
+        );
+      } else if (action === "approuver") {
+        setActionNote("Demande approuvée.");
+      } else {
+        setActionNote("Relance traitée.");
+      }
+      await load();
+    } catch {
+      setActionNote("Erreur réseau.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
   if (loading) {
     return (
       <PageShell title="Fiche commande" description="Chargement…">
@@ -102,8 +150,8 @@ export function AdminCommandeFicheClient({ id }: { id: string }) {
       <PageShell
         title="Fiche commande"
         actions={
-          <Link href="/admin" className="text-sm underline">
-            ← Admin
+          <Link href="/commandes" className="text-sm underline">
+            ← Commandes
           </Link>
         }
       >
@@ -117,15 +165,20 @@ export function AdminCommandeFicheClient({ id }: { id: string }) {
   const statut =
     COMMANDE_STATUT_LABELS[(commande.statut as CommandeStatut) ?? "brouillon"] ??
     commande.statut;
+  const ville = commande.client_ville?.trim();
+  const titre =
+    ville && commande.client_nom?.trim()
+      ? `${commande.client_nom.trim()} — ${ville}`
+      : commande.client_nom?.trim() || "Fiche commande";
 
   return (
     <PageShell
-      title={commande.client_nom?.trim() || "Fiche commande"}
+      title={titre}
       description="Détail client et pièces par costume."
       actions={
         <div className="flex flex-wrap gap-3">
-          <Link href="/admin" className="text-sm underline">
-            ← Admin
+          <Link href="/commandes" className="text-sm underline">
+            ← Commandes
           </Link>
           <Button type="button" variant="secondary" onClick={() => window.print()}>
             Imprimer
@@ -133,6 +186,52 @@ export function AdminCommandeFicheClient({ id }: { id: string }) {
         </div>
       }
     >
+      {commande.statut === "en_attente" && _managerRole === "admin" ? (
+        <ActionBanner variant="pending">
+          <p className="text-sm text-zinc-800 dark:text-zinc-200">
+            Cette demande est en attente d’approbation.
+          </p>
+          <Button
+            type="button"
+            disabled={actionBusy}
+            onClick={() => void runAction("approuver")}
+          >
+            {actionBusy ? "Traitement…" : "Approuver"}
+          </Button>
+        </ActionBanner>
+      ) : null}
+
+      {commande.statut === "en_attente" && _managerRole === "gestionnaire" ? (
+        <ActionBanner variant="muted">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Demande en attente — visible seulement pour l’administrateur.
+          </p>
+        </ActionBanner>
+      ) : null}
+
+      {commande.statut === "brouillon" ? (
+        <ActionBanner variant="muted">
+          <p className="text-sm text-zinc-700 dark:text-zinc-300">
+            Brouillon — la demande n’a pas été complétée. Vous pouvez envoyer une
+            relance par courriel (lorsque le service sera connecté).
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={actionBusy || !commande.client_email?.trim()}
+            onClick={() => void runAction("relance")}
+          >
+            {actionBusy ? "Traitement…" : "Renvoyer un email de relancement"}
+          </Button>
+        </ActionBanner>
+      ) : null}
+
+      {actionNote ? (
+        <p className="mb-6 rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+          {actionNote}
+        </p>
+      ) : null}
+
       <section className="mb-8 space-y-2 border-b border-zinc-200 pb-6 dark:border-zinc-800">
         <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
           Client
@@ -146,10 +245,24 @@ export function AdminCommandeFicheClient({ id }: { id: string }) {
           </div>
           <div>
             <dt className="inline font-medium text-zinc-900 dark:text-zinc-50">
+              Ville :{" "}
+            </dt>
+            <dd className="inline">{ville || "—"}</dd>
+          </div>
+          <div>
+            <dt className="inline font-medium text-zinc-900 dark:text-zinc-50">
               Statut :{" "}
             </dt>
             <dd className="inline">{statut}</dd>
           </div>
+          {commande.numero_demande ? (
+            <div>
+              <dt className="inline font-medium text-zinc-900 dark:text-zinc-50">
+                Nº demande :{" "}
+              </dt>
+              <dd className="inline">{commande.numero_demande}</dd>
+            </div>
+          ) : null}
           <div className="sm:col-span-2">
             <dt className="inline font-medium text-zinc-900 dark:text-zinc-50">
               Adresse :{" "}
@@ -265,4 +378,20 @@ export function AdminCommandeFicheClient({ id }: { id: string }) {
       </section>
     </PageShell>
   );
+}
+
+function ActionBanner({
+  variant,
+  children,
+}: {
+  variant: "pending" | "muted";
+  children: ReactNode;
+}) {
+  const base =
+    "mb-6 flex flex-col gap-3 rounded-md border px-4 py-3 sm:flex-row sm:items-center sm:justify-between";
+  const styles =
+    variant === "pending"
+      ? "border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/50"
+      : "border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/50";
+  return <div className={`${base} ${styles}`}>{children}</div>;
 }

@@ -185,6 +185,7 @@ export interface Database {
           id: string;
           client_nom: string | null;
           client_adresse: string | null;
+          client_ville: string | null;
           client_email: string | null;
           client_telephone: string | null;
           numero_demande: string | null;
@@ -200,6 +201,7 @@ export interface Database {
           id?: string;
           client_nom?: string | null;
           client_adresse?: string | null;
+          client_ville?: string | null;
           client_email?: string | null;
           client_telephone?: string | null;
           numero_demande?: string | null;
@@ -215,6 +217,7 @@ export interface Database {
           id?: string;
           client_nom?: string | null;
           client_adresse?: string | null;
+          client_ville?: string | null;
           client_email?: string | null;
           client_telephone?: string | null;
           numero_demande?: string | null;
