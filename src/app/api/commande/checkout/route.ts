@@ -3,6 +3,10 @@ import {
   reservedByCostumeForDates,
   stockFromTotals,
 } from "@/lib/costume-availability";
+import {
+  shouldRetryInsertWithoutClientVille,
+  shouldRetryInsertWithoutContactFields,
+} from "@/lib/commande-insert-fallback";
 import { isMissingColumnError } from "@/lib/costume-columns";
 import { prixFromRow } from "@/lib/costume-size";
 import { demandeNumeroFromId } from "@/lib/demande-numero";
@@ -75,9 +79,35 @@ async function insertCommande(
       numeroSkipped: false,
     };
   }
-  if (!isMissingColumnError(full.error?.message) &&
-      !(full.error?.message ?? "").toLowerCase().includes("numero_demande") &&
-      !(full.error?.message ?? "").toLowerCase().includes("client_")) {
+
+  const firstError = full.error?.message ?? null;
+
+  if (shouldRetryInsertWithoutClientVille(firstError)) {
+    const { client_ville: _ville, ...withoutVille } = row;
+    const sansVille = await supabase
+      .from("commandes")
+      .insert(withoutVille)
+      .select("id, created_at")
+      .single();
+    if (!sansVille.error && sansVille.data) {
+      return {
+        id: sansVille.data.id,
+        created_at: sansVille.data.created_at,
+        error: null,
+        contactSkipped: false,
+        numeroSkipped: false,
+      };
+    }
+    if (!shouldRetryInsertWithoutContactFields(sansVille.error?.message)) {
+      return {
+        id: null,
+        created_at: null,
+        error: sansVille.error ?? full.error,
+        contactSkipped: false,
+        numeroSkipped: false,
+      };
+    }
+  } else if (!shouldRetryInsertWithoutContactFields(firstError)) {
     return {
       id: null,
       created_at: null,
@@ -95,15 +125,15 @@ async function insertCommande(
     numero_demande: _n,
     ...legacy
   } = row;
-  const retry = await supabase
+  const legacyInsert = await supabase
     .from("commandes")
     .insert(legacy)
     .select("id, created_at")
     .single();
-  if (!retry.error && retry.data) {
+  if (!legacyInsert.error && legacyInsert.data) {
     return {
-      id: retry.data.id,
-      created_at: retry.data.created_at,
+      id: legacyInsert.data.id,
+      created_at: legacyInsert.data.created_at,
       error: null,
       contactSkipped: true,
       numeroSkipped: true,
@@ -112,7 +142,7 @@ async function insertCommande(
   return {
     id: null,
     created_at: null,
-    error: retry.error ?? full.error,
+    error: legacyInsert.error ?? full.error,
     contactSkipped: true,
     numeroSkipped: true,
   };
